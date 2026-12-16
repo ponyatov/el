@@ -1,0 +1,4 @@
+git make curl fzf
+code meld
+python3 python3-venv python3-autopep8
+kicad qucs-s ngspice gnuplot pulseview

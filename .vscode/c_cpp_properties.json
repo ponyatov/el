@@ -1,0 +1,28 @@
+{
+    "version": 4,
+    "env": {
+        "appInclude": [
+            "${workspaceFolder}/inc/**",
+            "${workspaceFolder}/tmp/**",
+            "${workspaceFolder}/src/**"
+        ],
+        "libInclude": [
+            "${workspaceFolder}/lib/inc/**",
+            "${workspaceFolder}/lib/*/inc/**"
+        ],
+        "crossInclude": [
+            "${workspaceFolder}/hw/inc/**"  ,"${workspaceFolder}/hw/*/inc/**"  ,
+            "${workspaceFolder}/cpu/inc/**" ,"${workspaceFolder}/cpu/*/inc/**" ,
+            "${workspaceFolder}/arch/inc/**","${workspaceFolder}/arch/*/inc/**",
+            "${workspaceFolder}/os/inc/**"  ,"${workspaceFolder}/os/*/inc/**"
+        ]
+    },
+    "configurations": [
+        {
+            "name"                 : "cmake",
+            "configurationProvider": "ms-vscode.cmake-tools",
+            "mergeConfigurations"  :  true,
+            "includePath"          : ["${appInclude}", "${libInclude}", "${crossInclude}"]
+        }
+    ]
+}

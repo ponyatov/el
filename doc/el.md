@@ -11,3 +11,4 @@ github: https://github.com/ponyatov/el
 
 ![[bib]]
 ![[TOC]]
+![[term]]

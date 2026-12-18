@@ -1,0 +1,377 @@
+; You can modify/add components in this file
+; Restart TINA when modifying.
+; Do not put lines longer than 255 chars
+; Group with "pullup" will generate an additional "NET" line with "pullup"
+; Group order: Clock, Switch, Button, LED, LCD, 7-segment, DIn, DOut, ExtConn, VGA, HDMI, RS232, PS2, USB, SPI, I2C, PWM, ... PullUp, PullDown
+;
+; Type XC3S50AN, package TQ144, v1.0-S3P14
+DEVICE "TINA LabXplorer Digital Board v1.0"
+  GROUP "Clocks"
+   "Clk1:P124,Clk50M:P130"
+  END GROUP
+  GROUP "Slide Switches"
+   "SW<0>:P48,SW<1>:P49,SW<2>:P50,SW<3>:P51"
+  END GROUP
+  GROUP "Push Buttons"
+   "PB<0>:P47,PB<1>:P46,PB<2>:P42,PB<3>:P41"
+  END GROUP
+  GROUP "LEDs"
+   "LED<0>:P63,LED<1>:P62,LED<2>:P60,LED<3>:P59,LED<4>:P58,LED<5>:P57,LED<6>:P55,LED<7>:P54"
+  END GROUP
+  GROUP "LCD"
+   "D<0>:P88," &	
+   "D<1>:P90," &	
+   "D<2>:P91," &	
+   "D<3>:P92," &	
+   "D<4>:P117," &	
+   "D<5>:P116," &	
+   "D<6>:P115," &	
+   "D<7>:P114," &	
+   "RS:P93," &      
+   "RW:P121," &      
+   "E:P120," &
+   "BLC:P96"      
+  END GROUP
+  GROUP "Generic Inputs" 
+   "DIn<0>:P113," &	
+   "DIn<1>:P142," &	
+   "DIn<2>:P141," &	
+   "DIn<3>:P112," &	
+   "DIn<4>:P139," &	
+   "DIn<5>:P138," &	
+   "DIn<6>:P135," &	
+   "DIn<7>:P134," &	
+   "DIn<8>:P132," &	
+   "DIn<9>:P131," &	
+   "DIn<10>:P111," &	
+   "DIn<11>:P129," &	
+   "DIn<12>:P127," &	
+   "DIn<13>:P126," &	
+   "DIn<14>:P125," &	
+   "DIn<15>:P110"	
+  END GROUP 
+  GROUP "Generic Outputs" 
+   "DOut<0>:P3," &
+   "DOut<1>:P4," &	
+   "DOut<2>:P5," &	
+   "DOut<3>:P6," &	
+   "DOut<4>:P7," &	
+   "DOut<5>:P8," &	
+   "DOut<6>:P10," &	
+   "DOut<7>:P11," &	
+   "DOut<8>:P25," &	
+   "DOut<9>:P27," &	
+   "DOut<10>:P28," &	
+   "DOut<11>:P29," &	
+   "DOut<12>:P30," &	
+   "DOut<13>:P31," &	
+   "DOut<14>:P32," &	
+   "DOut<15>:P16"	
+  END GROUP 
+  GROUP "RS232 Serial Port" 
+   "RXD:P12," &	
+   "TXD:P13"	
+  END GROUP 
+  GROUP "SPI Master Port"
+   "SClk:P77,MISO:P75,MOSI:P79,SS<0>:P78,SS<1>:P76"
+  END GROUP
+  GROUP "SPI Slave Port"
+   "SClk:P15,MISO:P18,MOSI:P33,SS<1>:P19"
+  END GROUP
+  GROUP "PWM Port" 
+   "PWMA:P104," &	
+   "PWMB:P105"	
+  END GROUP 
+END DEVICE
+;
+; Type XC2S100, package TQ144 
+DEVICE "TINALab Xilinx FPGA Dev. Kit"
+  GROUP "Clock sources"
+   "CLK:P88," &
+   "GCK3:P15,"  
+  END GROUP  
+  GROUP "Slide switches" pullup
+   "Switch0:P11," &	
+   "Switch1:P12," &	
+   "Switch2:P13," &	
+   "Switch3:P19," &	
+   "Switch4:P23," &	
+   "Switch5:P22," &	
+   "Switch6:P21," &	
+   "Switch7:P20"	
+  END GROUP 
+  GROUP "Push buttons" pullup
+   "Push0:P139," &	
+   "Push1:P138," &	
+   "Push2:P137," &	
+   "Push3:P136"	
+  END GROUP  
+  GROUP "User LED"
+   "Led0:P10," &
+   "Led1:P7,"&
+   "Led2:P6," &
+   "Led3:P5," &
+   "Led4:P4," &
+   "Led5:P3," &
+   "Led6:P141," &
+   "Led7:P140"	
+  END GROUP 
+  GROUP "7-segment LED display"
+   "Digit1:P51," &
+   "Digit2:P50," &
+   "Digit3:P48," &
+   "DISPA:P47," &	
+   "DISPB:P43," &
+   "DISPC:P41," &
+   "DISPD:P29," &	
+   "DISPE:P27," &	
+   "DISPF:P26," &	
+   "DISPG:P42,"&
+   "DISPDP:P40," &
+   "Digit4:P28"	
+  END GROUP 
+  GROUP "Generic Inputs" 
+   "DIn<0>:P86," &	
+   "DIn<1>:P87," &	
+   "DIn<2>:P84," &	
+   "DIn<3>:P85," &	
+   "DIn<4>:P80," &	
+   "DIn<5>:P83," &	
+   "DIn<6>:P78," &	
+   "DIn<7>:P79," &	
+   "DIn<8>:P76," &	
+   "DIn<9>:P77," &	
+   "DIn<10>:P74," &	
+   "DIn<11>:P75," &	
+   "DIn<12>:P65," &	
+   "DIn<13>:P66," &	
+   "DIn<14>:P60," &	
+   "DIn<15>:P64"	
+  END GROUP 
+  GROUP "Generic Outputs" 
+   "DOut<0>:P118," &
+   "DOut<1>:P117," &	
+   "DOut<2>:P116," &	
+   "DOut<3>:P115," &	
+   "DOut<4>:P114," &	
+   "DOut<5>:P113," &	
+   "DOut<6>:P112," &	
+   "DOut<7>:P103," &	
+   "DOut<8>:P102," &	
+   "DOut<9>:P101," &	
+   "DOut<10>:P100," &	
+   "DOut<11>:P99," &	
+   "DOut<12>:P96," &	
+   "DOut<13>:P95," &	
+   "DOut<14>:P94," &	
+   "DOut<15>:P93"	
+  END GROUP 
+  GROUP "VGA Display Port" 
+   "red0:P134," &      
+   "red1:P133," &      
+   "green0:P132," &    
+   "green1:P131," &    
+   "blue0:P130," &     
+   "blue1:P129," &     
+   "vsync:P124," &     
+   "hsync:P126"      
+  END GROUP 
+  GROUP "RS232 Serial Port" 
+   "RXD:P120," &	
+   "TXD:P122," &	
+   "CTS:P123," &	
+   "RTS:P121"	
+  END GROUP 
+  GROUP "PS2 Mouse /Keyboard Port" 
+   "PS2Clk:P44," &
+   "PS2Data:P46"    
+  END GROUP 
+  GROUP "R/2R Ladder DAC"
+   "DAC0:P54," &	
+   "DAC1:P56," &	
+   "DAC2:P58," &	
+   "DAC3:P59"	
+  END GROUP 
+END DEVICE
+;
+; Type XC3S200, package FT256 
+DEVICE "Digilent Spartan-3 Starter Kit Board"
+  GROUP "Clock"
+   "mclk:T9"
+  END GROUP
+  GROUP "Slide Switches"
+   "swt<0>:F12,swt<1>:G12,swt<2>:H14,swt<3>:H13,swt<4>:J14,swt<5>:J13,swt<6>:K14,swt<7>:K13"
+  END GROUP
+  GROUP "Push Button Switches"
+   "btn<0>:M13,btn<1>:M14,btn<2>:L13,btn<3>:L14"
+  END GROUP
+  GROUP "LEDs"
+   "led<0>:K12,led<1>:P14,led<2>:L12,led<3>:N14,led<4>:P13,led<5>:N12,led<6>:P12,led<7>:P11"
+  END GROUP
+  GROUP "Seven-Segment Display"
+   "ssg<0>:E14,ssg<1>:G13,ssg<2>:N15,ssg<3>:P15,ssg<4>:R16,ssg<5>:F13,ssg<6>:N16,ssg<7>:P16,an<0>:E13,an<1>:F14,an<2>:G14,an<3>:D14"
+  END GROUP
+  GROUP "VGA Port"
+   "red:R12,grn:T12,blu:R11,hs:R9,vs:T10"
+  END GROUP
+  GROUP "PS/2 Port"
+   "kc:M16,kd:M15"
+  END GROUP
+END DEVICE
+;
+; XC7A35TCPG236-1 
+DEVICE "Digilent Basys 3 Artix-7 FPGA Trainer Board"
+  ; Groups
+  ; Clock group: do not change the name
+  ; USB HID (PS/2): special handling: PULLUP
+  GROUP "Clock"
+   "Clk:W5"
+  END GROUP
+  GROUP "Switches"
+   "sw<0>:V17," &
+   "sw<1>:V16," &
+   "sw<2>:W16," &
+   "sw<3>:W17," &
+   "sw<4>:W15," &
+   "sw<5>:V15," &
+   "sw<6>:W14," &
+   "sw<7>:W13," &
+   "sw<8>:V2," &
+   "sw<9>:T3," &
+   "sw<10>:T2," &
+   "sw<11>:R3," &
+   "sw<12>:W2," &
+   "sw<13>:U1," &
+   "sw<14>:T1," &
+   "sw<15>:R2" 
+  END GROUP
+  GROUP "Buttons"
+   "btnC:U18," &
+   "btnU:T18," &
+   "btnL:W19," &
+   "btnR:T17," &
+   "btnD:U17" 
+  END GROUP
+  GROUP "LEDs"
+   "LED<0>:U16," &
+   "LED<1>:E19," &
+   "LED<2>:U19," &
+   "LED<3>:V19," &
+   "LED<4>:W18," &
+   "LED<5>:U15," &
+   "LED<6>:U14," &
+   "LED<7>:V14," &
+   "LED<8>:V13," &
+   "LED<9>:V3," &
+   "LED<10>:W3," &
+   "LED<11>:U3," &
+   "LED<12>:P3," &
+   "LED<13>:N3," &
+   "LED<14>:P1," &
+   "LED<15>:L1" 
+  END GROUP
+  GROUP "Seven-Segment Display"
+   "seg<0>:W7," &
+   "seg<1>:W6," &
+   "seg<2>:U8," &
+   "seg<3>:V8," &
+   "seg<4>:U5," &
+   "seg<5>:V5," &
+   "seg<6>:U7," &
+   "dp:V7," &
+   "an<0>:U2," &
+   "an<1>:U4," &
+   "an<2>:V4," &
+   "an<3>:W4" 
+  END GROUP
+  GROUP "Pmod Header JA"
+   "JA<0>:J1," &
+   "JA<1>:L2," &
+   "JA<2>:J2," &
+   "JA<3>:G2," &
+   "JA<4>:H1," &
+   "JA<5>:K2," &
+   "JA<6>:H2," &
+   "JA<7>:G3" 
+  END GROUP
+  GROUP "Pmod Header JB"
+   "JB<0>:A14," &
+   "JB<1>:A16," &
+   "JB<2>:B15," &
+   "JB<3>:B16," &
+   "JB<4>:A15," &
+   "JB<5>:A17," &
+   "JB<6>:C15," &
+   "JB<7>:C16" 
+  END GROUP
+  GROUP "Pmod Header JC"
+   "JC<0>:K17," &
+   "JC<1>:M18," &
+   "JC<2>:N17," &
+   "JC<3>:P18," &
+   "JC<4>:L17," &
+   "JC<5>:M19," &
+   "JC<6>:P17," &
+   "JC<7>:R18" 
+  END GROUP
+  GROUP "Pmod Header JXADC"
+   "JXADC<0>:J3," &
+   "JXADC<1>:L3," &
+   "JXADC<2>:M2," &
+   "JXADC<3>:N2," &
+   "JXADC<4>:K3," &
+   "JXADC<5>:M3," &
+   "JXADC<6>:M1," &
+   "JXADC<7>:N1" 
+  END GROUP
+  GROUP "VGA Connector"
+   "vgaRed<0>:G19," &
+   "vgaRed<1>:H19," &
+   "vgaRed<2>:J19," &
+   "vgaRed<3>:N19," &
+   "vgaBlue<0>:N18," &
+   "vgaBlue<1>:L18," &
+   "vgaBlue<2>:K18," &
+   "vgaBlue<3>:J18," &
+   "vgaGreen<0>:J17," &
+   "vgaGreen<1>:H17," &
+   "vgaGreen<2>:G17," &
+   "vgaGreen<3>:D17," &
+   "Hsync:P19," &
+   "Vsync:R19" 
+  END GROUP
+  GROUP "USB-RS232 Interface"
+   "RsRx:B18," &
+   "RsTx:A18" 
+  END GROUP
+  GROUP "USB HID (PS/2)"
+   "PS2Clk:C17," &
+   "PS2Data:B17" 
+  END GROUP
+  GROUP "Quad SPI Flash"
+   "QspiDB<0>:D18," &
+   "QspiDB<1>:D19," &
+   "QspiDB<2>:G18," &
+   "QspiDB<3>:F18," &
+   "QspiCSn:K19" 
+  END GROUP
+  GROUP "PullUp"
+   "PS2Clk:C17," &
+   "PS2Data:B17" 
+  END GROUP
+END DEVICE
+;
+;Example for extending
+;Type XC2S15, package TQ144 
+;DEVICE "XC2S15-TQ144"
+;  GROUP "Generic Inputs"
+;	"IO_P10:P10," &
+;	"IO_P11:P11," &
+;	"IO_P12:P12," &
+;	"IO_P13:P13," &
+;	"IO_P19:P19," &
+;	"IO_P20:P20," &
+;	"IO_P21:P21," &
+;	"IO_P22:P22," 
+;  END GROUP
+;END DEVICE

@@ -1,0 +1,1 @@
+<scope><trigger mode="1" level="0" dir="0" source="Out" sources="Ext.-Func.Gen.,Out"/><horizontal timediv="0.0002" position="0" mode="0" xsource="Out" xsources="Out"/><channels><channel name="Out" isactive="1" coupling="0" voltsdiv="0.1" position="0"/><channel name="" isactive="0" coupling="0" voltsdiv="1" position="0"/></channels><activechannel name="Out"/></scope>

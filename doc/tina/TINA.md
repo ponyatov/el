@@ -37,9 +37,15 @@ TINA-TI 9 обеспечивает возможность любого базо�
 - [Linux version](https://demo.designsoft.biz/tina/Tina120ZhZh.trafrdehuJaptRues.tar.gz)
 - [install guide](https://demo.designsoft.biz/tina/TINA%20installation%20guide%20for%20Linux.pdf)
 
+`mk/version.mk`
+
 ```Makefile
 TINA_VER = 120
+```
 
+`mk/gz.mk`
+
+```Makefile
 TINA_GZ  = Tina$(TINA_VER)ZhZh.trafrdehuJaptRues.tar.gz
 TINA_URL = https://demo.designsoft.biz/tina/$(TINA_GZ)
 TINA_PDF = TINA_installation_guide_for_Linux.pdf
@@ -52,7 +58,42 @@ tmp/$(TINA_GZ):
 tina_doc: doc/tina/$(TINA_PDF)
 doc/tina/$(TINA_PDF):
 	$(CURL) $@ $(TINA_DOC)
+```
 
+`mk/install.mk`
+
+```Makefile
+.PHONY: wine
+wine: $(HOME)/.wine/system.reg
+$(HOME)/.wine/system.reg:
+	winecfg /v win7
+
+.PHONY: tina
+tina: $(TMP)/tina_setup/setup wine
+	cd $(dir $<) ; ./setup
+$(TMP)/tina_setup/setup: tmp/$(TINA_GZ)
+	cd $(dir $@).. ; tar zx < $(CWD)/$<
+```
+
+```sh
+~/el$ make tina
+```
+
+- Language: `English (US)`
+- User: `user`
+- Company Name: `home`
+- Destination Folder: `C:\TINA`
+- Folders
+	- Settings: `Z:\home\dponyatov\el\tina\settings`
+	- Private Catalog: `Z:\home\dponyatov\el\tina\catalog\private`
+	- Shared Catalog: `Z:\home\dponyatov\el\tina\catalog\shared`
+	- Temporary: `Z:\home\dponyatov\tmp\tina`
+- Schematic symbol set: `European (DIN)`
+
+### Запуск
+
+```sh
+$ wine tina
 ```
 
 ## 16

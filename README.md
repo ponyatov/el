@@ -1,10 +1,10 @@
 # `el`
-## пособие по аналоговой и цифровой электронике
+## пособие по аналоговой и цифровой схемотехнике
 
-(c) Dmitry Ponyatov <<dponyatov@gmail.com>> 2023 MIT
+(c) Dmitry Ponyatov <<dponyatov@gmail.com>> 2026 MIT
 
 github: https://github.com/ponyatov/el
 
 - библиотека компонентов для Qucs-S/KiCAD
-- примеры проектов
+- примеры схем
 - скрипты

@@ -1,0 +1,5 @@
+# Verilog
+## A
+> analog
+
+- [[Xyce]]

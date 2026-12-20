@@ -25,6 +25,9 @@
         // "espressif.esp-idf-extension",
         // Python
         "ms-python.python",
-        "ms-python.autopep8"
+        "ms-python.autopep8",
+        // EDA: KiCad (s-expression .kicad_sch/.kicad_pcb, .kicad_dru)
+        // "DanielMeza.kicad-syntax-highlighter",
+        // "cimos.kicad-dru",
     ]
 }

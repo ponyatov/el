@@ -10,7 +10,20 @@
         "vscode": "^1.74.0"
     },
     "categories": [
-        "CAD", "EDA"
+        "Programming Languages",
+        "Other"
+    ],
+    "keywords": [
+        "EDA",
+        "CAD",
+        "SPICE",
+        "KiCAD",
+        "QUCS",
+        "electronics"
+    ],
+    "extensionDependencies": [
+        "bzisjo.vscode-spice-support",
+        "AmirhosseinDavoody.spice-lsp"
     ],
     "main": "./extension.js",
     "activationEvents": [],

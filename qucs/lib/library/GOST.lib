@@ -4,10 +4,15 @@
     <Description>
         Резистор постоянный (ГОСТ 2.728-74)
     </Description>
+    <Model>
+        .Def:R _net1 _net2 R="1k"
+            R:R1 _net1 _net2 R="R"
+        .Def:End
+    </Model>
     <Symbol>
-        <.ID -10 -30 R>
-        <.PortSym -30 0 90 270 1>
-        <.PortSym 30 0 90 270 2>
+        <.ID -10 -30 R "1=R=1k=Resistance=passive=">
+        <.PortSym -30 0 1 270 1>
+        <.PortSym 30 0 2 270 2>
         <Line -30 0 8 0 #000000 2 1>
         <Line -20 8 40 0 #000080 2 1>
         <Line 20 8 0 -16 #000080 2 1>
@@ -21,10 +26,15 @@
     <Description>
         Индуктивность (ГОСТ 2.723-68)
     </Description>
+    <Model>
+        .Def:L _net1 _net2
+            L:L1 _net1 _net2 L="1mH"
+        .Def:End
+    </Model>
     <Symbol>
-        <.ID -10 -25 L>
-        <.PortSym -30 0 90 270 1>
-        <.PortSym 30 0 90 270 2>
+        <.ID -10 -30 L>
+        <.PortSym -30 0 1 270 1>
+        <.PortSym 30 0 2 270 2>
         <Line -30 0 8 0 #000000 2 1>
         <Line 20 0 8 0 #000000 2 1>
         <EArc -20 -5 10 10 2900 -2900 #000080 2 1>
@@ -39,9 +49,9 @@
         Конденсатор неполярный (ГОСТ 2.728-74)
     </Description>
     <Symbol>
-        <.ID -10 -35 C>
-        <.PortSym -30 0 90 270 1>
-        <.PortSym 30 0 90 270 2>
+        <.ID -10 -40 C>
+        <.PortSym -30 0 1 270 1>
+        <.PortSym 30 0 2 270 2>
         <Line -30 0 25 0 #000000 2 1>
         <Line -5 15 0 -30 #000080 2 1>
         <Line 5 15 0 -30 #000080 2 1>
@@ -54,12 +64,12 @@
         Конденсатор полярный электролитический (ГОСТ 2.728-74)
     </Description>
     <Symbol>
-        <.ID -10 -35 C>
-        <.PortSym -30 0 90 270 1>
-        <.PortSym 30 0 90 270 2>
+        <.ID -10 -40 C>
+        <.PortSym -30 0 1 270 1>
+        <.PortSym 30 0 2 270 2>
         <Line -30 0 25 0 #000000 2 1>
         <Line -5 15 0 -30 #000080 2 1>
-        <Line 5 15 0 -30 #000080 2 1>
+        <Line 5 15 0 -30 #000080 5 1>
         <Line 30 0 -25 0 #000000 2 1>
     </Symbol>
 </Component>

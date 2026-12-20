@@ -1,8 +1,8 @@
 <Qucs Schematic 26.2.0>
 <Symbol>
-  <.ID -10 -30 R>
-  <.PortSym -30 0 90 270 1>
-  <.PortSym 30 0 90 270 2>
+  <.ID -10 -30 R "1=R=1k=Resistance=passive=">
+  <.PortSym -30 0 1 270 1>
+  <.PortSym 30 0 2 270 2>
   <Line -30 0 8 0 #000000 2 1>
   <Line -20 8 40 0 #000080 2 1>
   <Line 20 8 0 -16 #000080 2 1>

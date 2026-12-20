@@ -1,0 +1,240 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Qucs Schematic",
+  "scopeName": "source.qucs.schematic",
+  "fileTypes": [".sch"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#header" },
+    { "include": "#section-properties" },
+    { "include": "#section-symbol" },
+    { "include": "#section-components" },
+    { "include": "#section-wires" },
+    { "include": "#section-diagrams" },
+    { "include": "#section-paintings" },
+    { "include": "#string" },
+    { "include": "#number" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "<!--[\\s\\S]*?-->",
+      "name": "comment.block.qucs"
+    },
+    "header": {
+      "match": "^(<)(Qucs Schematic)(\\s+)([0-9]+(?:\\.[0-9]+)*)(>)",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.header.qucs" },
+        "3": { "name": "punctuation.whitespace.separator.qucs" },
+        "4": { "name": "constant.numeric.version.qucs" },
+        "5": { "name": "punctuation.definition.tag.end.qucs" }
+      }
+    },
+    "section-properties": {
+      "begin": "^(<)(Properties)(>)",
+      "end": "^(</)(Properties)(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [{ "include": "#property-line" }]
+    },
+    "property-line": {
+      "begin": "^(<)([A-Za-z][\\w]*)(=)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.other.attribute-name.property.qucs" },
+        "3": { "name": "punctuation.separator.key-value.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.property.value.qucs",
+      "patterns": [
+        { "match": ",", "name": "punctuation.separator.sequence.qucs" },
+        { "include": "#number" }
+      ]
+    },
+    "section-symbol": {
+      "begin": "^(<)(Symbol)(>)",
+      "end": "^(</)(Symbol)(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [{ "include": "#portsym-line" }]
+    },
+    "portsym-line": {
+      "begin": "^(<)(\\.PortSym)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "support.type.portsym.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.portsym.qucs",
+      "patterns": [
+        { "include": "#number" },
+        { "match": "[A-Za-z_][\\w]*", "name": "variable.other.port.qucs" }
+      ]
+    },
+    "section-components": {
+      "begin": "^(<)(Components)(>)",
+      "end": "^(</)(Components)(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [{ "include": "#component-line" }]
+    },
+    "component-line": {
+      "begin": "^(<)([A-Za-z][\\w]*)(\\s+)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "support.type.component.qucs" },
+        "3": { "name": "punctuation.whitespace.separator.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.component.qucs",
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#number" },
+        { "match": "[A-Za-z_][\\w.]*", "name": "variable.other.instance.qucs" }
+      ]
+    },
+    "section-wires": {
+      "begin": "^(<)(Wires)(>)",
+      "end": "^(</)(Wires)(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [{ "include": "#wire-line" }]
+    },
+    "wire-line": {
+      "begin": "^(<)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.wire.qucs",
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#number" }
+      ]
+    },
+    "section-diagrams": {
+      "begin": "^(<)(Diagrams)(>)",
+      "end": "^(</)(Diagrams)(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [{ "include": "#diagram-line" }]
+    },
+    "diagram-line": {
+      "begin": "^(<)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.diagram.qucs",
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#number" }
+      ]
+    },
+    "section-paintings": {
+      "begin": "^(<)(Paintings)(>)",
+      "end": "^(</)(Paintings)(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [{ "include": "#painting-line" }]
+    },
+    "painting-line": {
+      "begin": "^(<)([A-Za-z][\\w]*)(\\s+)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "support.type.painting.qucs" },
+        "3": { "name": "punctuation.whitespace.separator.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.painting.qucs",
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#color" },
+        { "include": "#number" }
+      ]
+    },
+    "color": {
+      "match": "#[0-9a-fA-F]{3,8}\\b",
+      "name": "constant.other.color.qucs"
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.qucs",
+      "patterns": [
+        { "match": "\\\\[ntr]", "name": "constant.character.escape.qucs" },
+        { "match": "\\\\[\"\\\\]", "name": "constant.character.escape.qucs" }
+      ]
+    },
+    "number": {
+      "match": "(?<![\\w.])[-+]?(?:\\d+\\.\\d+|\\d+)(?:[eE][-+]?\\d+)?(?![\\w.])",
+      "name": "constant.numeric.qucs"
+    }
+  }
+}

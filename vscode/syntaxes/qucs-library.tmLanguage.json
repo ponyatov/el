@@ -1,0 +1,97 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Qucs Library",
+  "scopeName": "source.qucs.library",
+  "fileTypes": [".lib"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#header" },
+    { "include": "#footer" },
+    { "include": "#tag" },
+    { "include": "#netlist" }
+  ],
+  "repository": {
+    "comment": {
+      "begin": "<!--",
+      "end": "-->",
+      "name": "comment.block.qucs",
+      "patterns": [
+        { "match": "(c)\\)|©", "name": "comment.block.qucs" }
+      ]
+    },
+    "header": {
+      "match": "^(<)(Qucs Library)(\\s+)([0-9]+(?:\\.[0-9]+)*)(\\s+)(\"[^\"]*\")(>)",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.header.qucs" },
+        "3": { "name": "punctuation.whitespace.separator.qucs" },
+        "4": { "name": "constant.numeric.version.qucs" },
+        "5": { "name": "punctuation.whitespace.separator.qucs" },
+        "6": { "name": "string.quoted.double.qucs" },
+        "7": { "name": "punctuation.definition.tag.end.qucs" }
+      }
+    },
+    "footer": {
+      "match": "^(</)(Qucs Library)(>)",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.header.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      }
+    },
+    "tag": {
+      "begin": "(<\\/?)([A-Za-z][\\w]*)",
+      "end": "(\\/?>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [
+        { "include": "#attribute" },
+        { "include": "#string" }
+      ]
+    },
+    "attribute": {
+      "match": "([A-Za-z][\\w-]*)(=)(\"[^\"]*\")",
+      "captures": {
+        "1": { "name": "entity.other.attribute-name.qucs" },
+        "2": { "name": "punctuation.separator.key-value.qucs" },
+        "3": { "name": "string.quoted.double.qucs" }
+      }
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.qucs",
+      "patterns": [
+        { "match": "\\\\[\"\\\\]", "name": "constant.character.escape.qucs" }
+      ]
+    },
+    "netlist": {
+      "patterns": [
+        {
+          "match": "^(\\s*)(\\.Def)(:)([A-Za-z][\\w]*)",
+          "captures": {
+            "2": { "name": "keyword.control.def.qucs" },
+            "3": { "name": "punctuation.separator.qucs" },
+            "4": { "name": "entity.name.type.qucs" }
+          }
+        },
+        {
+          "match": "^(\\s*)([A-Za-z][\\w]*)(:)([A-Za-z][\\w]*)",
+          "captures": {
+            "2": { "name": "support.type.qucs" },
+            "3": { "name": "punctuation.separator.qucs" },
+            "4": { "name": "entity.name.type.instance.qucs" }
+          }
+        },
+        { "match": "_[A-Za-z][\\w]*", "name": "variable.other.net.qucs" },
+        { "match": "\\b[A-Za-z]\\w*(?==)", "name": "variable.parameter.qucs" },
+        { "match": "\\b(?:\\d+\\.\\d+|\\d+)(?:[eE][-+]?\\d+)?[A-Za-z]?\\b", "name": "constant.numeric.qucs" }
+      ]
+    }
+  }
+}

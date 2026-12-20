@@ -27,6 +27,55 @@
     ],
     "main": "./extension.js",
     "activationEvents": [],
-    "contributes": {},
+    "contributes": {
+        "languages": [
+            {
+                "id": "qucs-schematic",
+                "aliases": [
+                    "Qucs Schematic",
+                    "Qucs-S Schematic"
+                ],
+                "extensions": [
+                    ".sch"
+                ],
+                "firstLine": "^<Qucs Schematic.*",
+                "configuration": "./language-configuration/schematic.json"
+            },
+            {
+                "id": "qucs-library",
+                "aliases": [
+                    "Qucs Library",
+                    "Qucs-S Library"
+                ],
+                "extensions": [
+                    ".lib"
+                ],
+                "firstLine": "^<Qucs Library.*",
+                "configuration": "./language-configuration/library.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "qucs-schematic",
+                "scopeName": "source.qucs.schematic",
+                "path": "./syntaxes/qucs-schematic.tmLanguage.json"
+            },
+            {
+                "language": "qucs-library",
+                "scopeName": "source.qucs.library",
+                "path": "./syntaxes/qucs-library.tmLanguage.json"
+            }
+        ],
+        "snippets": [
+            {
+                "language": "qucs-schematic",
+                "path": "./snippets/qucs-schematic.json"
+            },
+            {
+                "language": "qucs-library",
+                "path": "./snippets/qucs-library.json"
+            }
+        ]
+    },
     "scripts": {}
 }

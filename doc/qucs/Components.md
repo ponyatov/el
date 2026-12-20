@@ -1,0 +1,32 @@
+# `Main Dock > Components`
+## элементы схемы
+
+- `lumped components`
+	- **элементы со сосредоточенными параметрами**
+		- **базовые пассивные элементы:** 
+			- $R$ ![[R.png]]
+			- $L$ ![[L.png]]
+			- $C$ ![[C.png]]
+		- **земля** ![[GND.png]]
+		- **порт** (зажим) ![[P.png]]
+- `sources`
+	- источники напряжения
+		- $V^{=}_{DC}$ ![[Vdc.png]] идеальный источник постоянного напряжения = батарея
+		- $V^{\sim}_{AC}$ ![[Vac.png]]
+	- источники тока
+		- $I^{=}_{DC}$ ![[Idc.png]] идеальный источник постоянного тока
+		- $I^{\sim}_{AC}$ ![[Iac.png]] идеальный источник постоянного тока
+- `probes`
+- `RF components`
+- `transmission lines`
+- `nonlinear components`
+- `magnetic cores`
+- `microelectronics`
+- `digital components`
+- `file components`
+- `simulations`
+- `diagrams`
+- `equations`
+- `XSPICE devices`
+- `SPICE netlist sections`
+- `painting`

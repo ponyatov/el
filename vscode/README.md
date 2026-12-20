@@ -19,7 +19,7 @@
 
 Поддерживается:
 
-- **`.sch` (Qucs Schematic)** — заголовок `<Qucs Schematic 25.2.0>`, секции
+- **`.sch` (Qucs Schematic)** — заголовок `<Qucs Schematic 26.2.0>`, секции
   `Properties / Symbol / Components / Wires / Diagrams / Paintings`, строковые
   значения в кавычках (с `\n`), числа координат, цвета `#RRGGBB`,
   типы компонентов и имена экземпляров.

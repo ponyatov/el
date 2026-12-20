@@ -2,7 +2,7 @@
   "Qucs-S schematic file": {
     "prefix": "qucs",
     "body": [
-      "<Qucs Schematic ${1:25.2.0}>",
+      "<Qucs Schematic ${1:26.2.0}>",
       "<Properties>",
       "  $2",
       "</Properties>",

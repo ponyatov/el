@@ -1,0 +1,28 @@
+<Qucs Library 26.2.0 "sub">
+
+<!-- <Component U>
+  <Model>
+.Def:sub_U _net0 _net1 gnd
+R:R1 _net0 _net1 R="1 kOhm" Temp="26.85" Tc1="0.0" Tc2="0.0" Tnom="26.85"
+.Def:End
+  </Model>
+  <Spice>
+.SUBCKT sub_U  gnd _net0 _net1 gnd 
+R1 _net0 _net1  1K tc1=0.0 tc2=0.0 
+.ENDS
+  </Spice>
+  <Symbol>
+    <.ID -20 44 SUB>
+    <.PortSym -30 -30 1 0 P1>
+    <.PortSym 30 -30 2 180 P2>
+    <.PortSym -30 30 3 0 GND>
+    <Line -30 -30 10 0 #000080 2 1>
+    <Line 20 -30 10 0 #000080 2 1>
+    <Line -30 30 10 0 #000080 2 1>
+    <Line -20 -40 40 0 #000080 2 1>
+    <Line 20 -40 0 80 #000080 2 1>
+    <Line -20 40 40 0 #000080 2 1>
+    <Line -20 -40 0 80 #000080 2 1>
+  </Symbol>
+</Component>
+ -->

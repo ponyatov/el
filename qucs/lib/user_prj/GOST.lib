@@ -1,10 +1,12 @@
-<Qucs Library 1.0 "GOST">
-  <!--
+<Qucs Library 26.2.0 "GOST">
+
+  <Description>
+
     Библиотека УГО по ЕСКД/ГОСТ для Qucs-S
     (c) Dmitry Ponyatov <dponyatov@gmail.com> 2026 MIT
 
     Состав соответствует doc/qucs/Components.md:
-      R  C        - ГОСТ 2.728-74
+      R_GOST C    - ГОСТ 2.728-74
       L           - ГОСТ 2.723-68
       GND P       - ГОСТ 2.721-74
       Vdc Vac     - ГОСТ 2.721-74 / ГОСТ 2.750-68
@@ -12,12 +14,22 @@
       EPr VPr     - ГОСТ 2.729-68
       D QTnpn QTpnp MTn MTp - ГОСТ 2.730-73
       OP          - ГОСТ 2.759-82
-  -->
+</Description>
 
-  <Component name="R">
+
+<Component R_GOST>
     <Description>
       Резистор (ГОСТ 2.728-74)
     </Description>
+    <Model>
+      .Def:R 1
+      R:R1 _net1 _net2 R=R
+    </Model>
+    <Symbol>
+      <Rectangle x1="-6" y1="-12" x2="6" y2="12" />
+    </Symbol>
+</Component>
+  <!-- <Component name="R_GOST">
     <Model>
       .Def:R 1
       R:R1 _net1 _net2 R=R
@@ -381,4 +393,4 @@
     </Symbol>
   </Component>
 
-</Qucs Library>
+</Qucs Library> -->

@@ -1,4 +1,5 @@
-# TINA-TI
+# TINA
+## TI
 
 (c) [[DesignSoft]] & [[Texas Instruments]]
 

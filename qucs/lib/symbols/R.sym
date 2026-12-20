@@ -1,6 +1,6 @@
 <Qucs Schematic 26.2.0>
 <Symbol>
-  <.ID -20 -14 R>
+  <.ID -10 -30 R>
   <.PortSym -30 0 1 0 1>
   <.PortSym 30 0 2 0 2>
   <Line -30 0 10 0 #000000 2 1>

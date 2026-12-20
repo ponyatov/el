@@ -1,2 +1,3 @@
 # Qucs-S
-## графический фронтенд к [[ng-spice]]
+## Quite Universal Circuit Simulator with [[SPICE]]
+### графический фронтенд к [[ng-spice]], [[Xyce]], [[SpiceOpus]] и [[Qucsator#RF]]

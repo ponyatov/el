@@ -1,4 +1,4 @@
-<Qucs Schematic 25.2.0>
+<Qucs Schematic 2.2.0>
 <Properties>
   <View=-131,-52,882,535,1,0,0>
   <Grid=10,10,1>

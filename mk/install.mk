@@ -22,7 +22,7 @@ qucs:
 	curl -fsSL $(RA3XDH)/Release.key | gpg --dearmor | sudo tee $(RA3XDH_KEY) > /dev/null
 	echo 'deb [signed-by=$(RA3XDH_KEY)] $(RA3XDH)/ /' | sudo tee $(RA3XDH_LIST)
 	sudo apt update && \
-	sudo apt install -uy qucs-s ngspice
+	sudo apt install -uy qucs-s octave ngspice
 	sudo mv /usr/share/qucs-s /usr/share/qucs-z
 	sudo ln -fs ~/el/qucs/lib /usr/share/qucs-s
 	mkdir -p ~/.config/qucs ; ln -fs ~/el/qucs/qucs_s.conf ~/.config/qucs/qucs_s.conf

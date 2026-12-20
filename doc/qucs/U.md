@@ -27,8 +27,9 @@ xclip -selection clipboard -t image/pn -o > $FILE
 ```
 
 [[Qucs]] запускается
+
 - командой `qucs` из терминала,
-- `[Win+D]>qucs` в оконном менеджере [[i3]]
+- `[Win+D] > qucs` в оконном менеджере [[i3]]
 - или из графического меню, если оно зачем-то у вас есть
 
 ![[qucs.png]]
@@ -42,6 +43,6 @@ xclip -selection clipboard -t image/pn -o > $FILE
 	- `Content`
 	- `Libraries` библиотеки элементов
 	- `Components` элементы схемы
-- **рабочая область схемного редактора**
+- рабочая область схемного редактора
 
 ![[Components]]

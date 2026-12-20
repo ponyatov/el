@@ -1,0 +1,116 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Qucs Symbol",
+  "scopeName": "source.qucs.symbol",
+  "fileTypes": [".sym"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#header" },
+    { "include": "#section-symbol" },
+    { "include": "#string" },
+    { "include": "#number" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "<!--[\\s\\S]*?-->",
+      "name": "comment.block.qucs"
+    },
+    "header": {
+      "match": "^(<)(Qucs Schematic)(\\s+)([0-9]+(?:\\.[0-9]+)*)(>)",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.header.qucs" },
+        "3": { "name": "punctuation.whitespace.separator.qucs" },
+        "4": { "name": "constant.numeric.version.qucs" },
+        "5": { "name": "punctuation.definition.tag.end.qucs" }
+      }
+    },
+    "section-symbol": {
+      "begin": "^(<)(Symbol)(>)",
+      "end": "^(</)(Symbol)(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "entity.name.tag.section.qucs" },
+        "3": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "patterns": [
+        { "include": "#portsym-line" },
+        { "include": "#id-line" },
+        { "include": "#painting-line" }
+      ]
+    },
+    "portsym-line": {
+      "begin": "^(<)(\\.PortSym)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "support.type.portsym.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.portsym.qucs",
+      "patterns": [
+        { "include": "#number" },
+        { "match": "[A-Za-z_][\\w]*", "name": "variable.other.port.qucs" }
+      ]
+    },
+    "id-line": {
+      "begin": "^(<)(\\.ID)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "support.type.id.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.id.qucs",
+      "patterns": [
+        { "include": "#number" },
+        { "include": "#string" },
+        { "match": "[A-Za-z_][\\w.]*", "name": "variable.other.instance.qucs" }
+      ]
+    },
+    "painting-line": {
+      "begin": "^(<)([A-Za-z][\\w]*)(\\s+)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "support.type.painting.qucs" },
+        "3": { "name": "punctuation.whitespace.separator.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.painting.qucs",
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#color" },
+        { "include": "#number" }
+      ]
+    },
+    "color": {
+      "match": "#[0-9a-fA-F]{3,8}\\b",
+      "name": "constant.other.color.qucs"
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.qucs",
+      "patterns": [
+        { "match": "\\\\[ntr]", "name": "constant.character.escape.qucs" },
+        { "match": "\\\\[\"\\\\]", "name": "constant.character.escape.qucs" }
+      ]
+    },
+    "number": {
+      "match": "(?<![\\w.])[-+]?(?:\\d+\\.\\d+|\\d+)(?:[eE][-+]?\\d+)?(?![\\w.])",
+      "name": "constant.numeric.qucs"
+    }
+  }
+}

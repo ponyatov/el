@@ -52,6 +52,18 @@
                 ],
                 "firstLine": "^<Qucs Library.*",
                 "configuration": "./language-configuration/library.json"
+            },
+            {
+                "id": "qucs-symbol",
+                "aliases": [
+                    "Qucs Symbol",
+                    "Qucs-S Symbol"
+                ],
+                "extensions": [
+                    ".sym"
+                ],
+                "firstLine": "^<Qucs Schematic.*",
+                "configuration": "./language-configuration/symbol.json"
             }
         ],
         "grammars": [
@@ -64,6 +76,11 @@
                 "language": "qucs-library",
                 "scopeName": "source.qucs.library",
                 "path": "./syntaxes/qucs-library.tmLanguage.json"
+            },
+            {
+                "language": "qucs-symbol",
+                "scopeName": "source.qucs.symbol",
+                "path": "./syntaxes/qucs-symbol.tmLanguage.json"
             }
         ],
         "snippets": [
@@ -74,6 +91,10 @@
             {
                 "language": "qucs-library",
                 "path": "./snippets/qucs-library.json"
+            },
+            {
+                "language": "qucs-symbol",
+                "path": "./snippets/qucs-symbol.json"
             }
         ]
     },

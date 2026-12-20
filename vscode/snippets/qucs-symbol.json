@@ -1,0 +1,19 @@
+{
+  "Qucs-S symbol file": {
+    "prefix": "qucssym",
+    "body": [
+      "<Qucs Schematic ${1:26.2.0}>",
+      "<Symbol>",
+      "</Symbol>"
+    ],
+    "description": "Каркас файла символа Qucs-S (.sym): заголовок и секция Symbol"
+  },
+  "Symbol section": {
+    "prefix": "symbol",
+    "body": [
+      "<Symbol>",
+      "</Symbol>"
+    ],
+    "description": "Секция Symbol"
+  }
+}

@@ -1,0 +1,19 @@
+{
+    "name": "el",
+    "icon": "logo.png",
+    "displayName": "el",
+    "description": "расширение поддержки EDA-форматов",
+    "version": "0.0.1",
+    "publisher": "dponyatov",
+    "license": "MIT",
+    "engines": {
+        "vscode": "^1.74.0"
+    },
+    "categories": [
+        "CAD", "EDA"
+    ],
+    "main": "./extension.js",
+    "activationEvents": [],
+    "contributes": {},
+    "scripts": {}
+}

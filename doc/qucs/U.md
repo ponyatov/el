@@ -28,8 +28,14 @@ xclip -selection clipboard -t image/pn -o > $FILE
 
 [[Qucs]] запускается
 
-- командой `qucs` из терминала,
-- `[Win+D] > qucs` в оконном менеджере [[i3]]
+`~/bin/qucs`: запускается в светлой теме
+```sh
+#!/bin/sh
+QT_QPA_PLATFORMTHEME= qucs-s &
+```
+
+- командой `qucs &` из терминала,
+- `[Win+D] > qucs-s` в оконном менеджере [[i3]]
 - или из графического меню, если оно зачем-то у вас есть
 
 ![[qucs.png]]

@@ -1,0 +1,156 @@
+{
+  "Qucs-S schematic file": {
+    "prefix": "qucs",
+    "body": [
+      "<Qucs Schematic ${1:25.2.0}>",
+      "<Properties>",
+      "  $2",
+      "</Properties>",
+      "<Symbol>",
+      "  $3",
+      "</Symbol>",
+      "<Components>",
+      "  $4",
+      "</Components>",
+      "<Wires>",
+      "  $5",
+      "</Wires>",
+      "<Diagrams>",
+      "  $6",
+      "</Diagrams>",
+      "<Paintings>",
+      "  $7",
+      "</Paintings>",
+      "$0"
+    ],
+    "description": "Каркас файла схемы Qucs-S (.sch): все секции формата"
+  },
+  "Properties section": {
+    "prefix": "properties",
+    "body": [
+      "<Properties>",
+      "  <View=${1:0,0,800,600,1,0,0}>",
+      "  <Grid=${2:10,10,1}>",
+      "  <DataSet=${3:name}.dat>",
+      "  <DataDisplay=${3:name}.dpl>",
+      "  <OpenDisplay=${4:0}>",
+      "  <Script=${3:name}.m>",
+      "  <RunScript=${5:0}>",
+      "  <showFrame=${6:0}>",
+      "  <FrameText0=${7:Title}>",
+      "  <FrameText1=${8:Drawn By:}>",
+      "  <FrameText2=${9:Date:}>",
+      "  <FrameText3=${10:Revision:}>",
+      "</Properties>"
+    ],
+    "description": "Секция Properties: стандартные ключи формата"
+  },
+  "Property": {
+    "prefix": "prop",
+    "body": [
+      "<${1:Key}=${2:Value}>"
+    ],
+    "description": "Свойство схемы (<Key=Value>)"
+  },
+  "Symbol section": {
+    "prefix": "symbol",
+    "body": [
+      "<Symbol>",
+      "  $0",
+      "</Symbol>"
+    ],
+    "description": "Секция Symbol"
+  },
+  "PortSym": {
+    "prefix": "portsym",
+    "body": [
+      "<.PortSym ${1:x} ${2:y} ${3:n} 0 ${4:name}>"
+    ],
+    "description": "Порт символа (.PortSym x y n 0 name)"
+  },
+  "Components section": {
+    "prefix": "components",
+    "body": [
+      "<Components>",
+      "  $0",
+      "</Components>"
+    ],
+    "description": "Секция Components"
+  },
+  "Component": {
+    "prefix": "comp",
+    "body": [
+      "<${1:Type} ${2:Name} ${3:N} ${4:x} ${5:y} 0 0 0 0 \"${6:value}\" 0>"
+    ],
+    "description": "Компонент схемы (Components)"
+  },
+  "Wires section": {
+    "prefix": "wires",
+    "body": [
+      "<Wires>",
+      "  $0",
+      "</Wires>"
+    ],
+    "description": "Секция Wires"
+  },
+  "Wire": {
+    "prefix": "wire",
+    "body": [
+      "<${1:x1} ${2:y1} ${3:x2} ${4:y2} \"${5:label}\" 0 0 0 \"\">"
+    ],
+    "description": "Провод (Wires)"
+  },
+  "Diagrams section": {
+    "prefix": "diagrams",
+    "body": [
+      "<Diagrams>",
+      "  $0",
+      "</Diagrams>"
+    ],
+    "description": "Секция Diagrams"
+  },
+  "Paintings section": {
+    "prefix": "paintings",
+    "body": [
+      "<Paintings>",
+      "  $0",
+      "</Paintings>"
+    ],
+    "description": "Секция Paintings"
+  },
+  "Text": {
+    "prefix": "text",
+    "body": [
+      "<Text ${1:x} ${2:y} ${3:size} #${4:color} 0 \"${5:text}\">"
+    ],
+    "description": "Текст (Paintings, TeX-подобный синтаксис)"
+  },
+  "Arrow": {
+    "prefix": "arrow",
+    "body": [
+      "<Arrow ${1:x} ${2:y} ${3:dx} ${4:dy} ${5:headwidth} ${6:headheight} #${7:color} ${8:linewidth} 1 0>"
+    ],
+    "description": "Стрелка (Paintings)"
+  },
+  "Line": {
+    "prefix": "line",
+    "body": [
+      "<Line ${1:x1} ${2:y1} ${3:x2} ${4:y2} 0 #${5:color} ${6:linewidth} 0 0>"
+    ],
+    "description": "Линия (Paintings)"
+  },
+  "Rectangle": {
+    "prefix": "rectangle",
+    "body": [
+      "<Rectangle ${1:x1} ${2:y1} ${3:x2} ${4:y2} 0 #${5:color} ${6:linewidth} 0 0 0>"
+    ],
+    "description": "Прямоугольник (Paintings)"
+  },
+  "Ellipse": {
+    "prefix": "ellipse",
+    "body": [
+      "<Ellipse ${1:x1} ${2:y1} ${3:x2} ${4:y2} 0 #${5:color} ${6:linewidth} 0 0 0>"
+    ],
+    "description": "Эллипс (Paintings)"
+  }
+}

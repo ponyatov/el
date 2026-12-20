@@ -1,0 +1,109 @@
+{
+  "Qucs-S library file": {
+    "prefix": "qucslib",
+    "body": [
+      "<Qucs Library ${1:1.0} \"${2:Name}\">",
+      "  <Component name=\"${3:Name}\">",
+      "    <Description>",
+      "      $4",
+      "    </Description>",
+      "    <Model>",
+      "      $5",
+      "    </Model>",
+      "    <Symbol>",
+      "      $6",
+      "    </Symbol>",
+      "  </Component>",
+      "</Qucs Library>",
+      "$0"
+    ],
+    "description": "Каркас файла библиотеки Qucs-S (.lib): все элементы формата"
+  },
+  "Component": {
+    "prefix": "component",
+    "body": [
+      "<Component name=\"${1:Name}\">",
+      "  <Description>",
+      "    $2",
+      "  </Description>",
+      "  <Model>",
+      "    $3",
+      "  </Model>",
+      "  <Symbol>",
+      "    $4",
+      "  </Symbol>",
+      "</Component>"
+    ],
+    "description": "Компонент библиотеки (Component)"
+  },
+  "Description": {
+    "prefix": "description",
+    "body": [
+      "<Description>",
+      "  $0",
+      "</Description>"
+    ],
+    "description": "Описание компонента (Description)"
+  },
+  "Model": {
+    "prefix": "model",
+    "body": [
+      "<Model>",
+      "  .Def:${1:Type} ${2:N}",
+      "  ${1:Type}:${3:Instance} ${4:node}",
+      "</Model>"
+    ],
+    "description": "SPICE-модель компонента (Model)"
+  },
+  "Symbol": {
+    "prefix": "symbol",
+    "body": [
+      "<Symbol>",
+      "  $0",
+      "</Symbol>"
+    ],
+    "description": "Символ компонента (Symbol)"
+  },
+  "Line": {
+    "prefix": "line",
+    "body": [
+      "<Line x1=\"${1:x1}\" y1=\"${2:y1}\" x2=\"${3:x2}\" y2=\"${4:y2}\" />"
+    ],
+    "description": "Линия (Symbol)"
+  },
+  "Arc": {
+    "prefix": "arc",
+    "body": [
+      "<Arc x1=\"${1:x1}\" y1=\"${2:y1}\" x2=\"${3:x2}\" y2=\"${4:y2}\" />"
+    ],
+    "description": "Дуга (Symbol)"
+  },
+  "Rectangle": {
+    "prefix": "rectangle",
+    "body": [
+      "<Rectangle x1=\"${1:x1}\" y1=\"${2:y1}\" x2=\"${3:x2}\" y2=\"${4:y2}\" />"
+    ],
+    "description": "Прямоугольник (Symbol)"
+  },
+  "Ellipse": {
+    "prefix": "ellipse",
+    "body": [
+      "<Ellipse x1=\"${1:x1}\" y1=\"${2:y1}\" x2=\"${3:x2}\" y2=\"${4:y2}\" />"
+    ],
+    "description": "Эллипс (Symbol)"
+  },
+  "Text": {
+    "prefix": "text",
+    "body": [
+      "<Text x=\"${1:x}\" y=\"${2:y}\">${3:text}</Text>"
+    ],
+    "description": "Текст (Symbol)"
+  },
+  "Port": {
+    "prefix": "port",
+    "body": [
+      "<Port name=\"${1:name}\" x=\"${2:x}\" y=\"${3:y}\" />"
+    ],
+    "description": "Порт символа (Symbol)"
+  }
+}

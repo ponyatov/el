@@ -1,0 +1,4 @@
+doc/.obsidian/**
+doc/html/**
+doc/**/*.png
+doc/**/*.pdf

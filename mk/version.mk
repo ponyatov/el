@@ -1,1 +1,2 @@
 TINA_VER = 120
+QUCS_VER = 26.2.0

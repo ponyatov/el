@@ -16,8 +16,10 @@ qucs:
 
 RF += ref/qucs/README.md
 ref/qucs/README.md:
-	$(GITREF) https://github.com/ra3xdh/qucs_s.git $(dir $@)
-	git -C $(dir $@) submodule update --init --recursive
+	$(GITREF) -b $(QUCS_VER) https://github.com/ra3xdh/qucs_s.git $(dir $@)
+
+# все RF-расширения выключены:
+# git -C $(dir $@) submodule update --init --recursive
 
 /usr/bin/g++:
 	sudo apt update && sudo apt install -uy `cat dev.Debian`
@@ -27,6 +29,8 @@ QUCS_BUILD  = $(TMP)/qucs
 QUCS_PREFIX = $(BIN)/qucs
 
 QUCS_CFG += -DCMAKE_INSTALL_PREFIX=$(QUCS_PREFIX)
+QUCS_CFG += -DWITH_RF_EXTENSIONS=OFF
+QUCS_CFG += -DWITH_QUCS_TOOLS=OFF
 
 .PHONY: tune
 

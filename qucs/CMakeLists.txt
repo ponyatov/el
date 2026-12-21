@@ -88,12 +88,16 @@ endif()
 
 endif(WITH_RF_EXTENSIONS)
 
+if(WITH_TRANSLATIONS)
 IF (UPDATE_TRANSLATIONS)
   file(GLOB_RECURSE FILES_TO_TRANSLATE "*.cpp" "*.h" "*.ui")
 ENDIF (UPDATE_TRANSLATIONS)
 add_subdirectory( translations )
+endif(WITH_TRANSLATIONS)
 
+if(WITH_EXAMPLES)
 install(DIRECTORY "examples" DESTINATION "share/${QUCS_NAME}")
+endif(WITH_EXAMPLES)
 
 install(FILES contrib/io.github.ra3xdh.qucs_s.metainfo.xml DESTINATION ${CMAKE_INSTALL_PREFIX}/share/metainfo)
 

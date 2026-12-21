@@ -2,6 +2,7 @@
 *.swp
 *.log
 /target/
+/share/
 .stfolder/
 .sync*/
 *.sync-conflict*

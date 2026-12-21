@@ -26,7 +26,7 @@ ref/qucs/README.md:
 
 QUCS_SRC    = $(REF)/qucs
 QUCS_BUILD  = $(TMP)/qucs
-QUCS_PREFIX = $(BIN)/qucs
+QUCS_PREFIX = $(CWD)
 
 QUCS_CFG += -DCMAKE_INSTALL_PREFIX=$(QUCS_PREFIX)
 QUCS_CFG += -DWITH_RF_EXTENSIONS=OFF
@@ -39,10 +39,10 @@ QUCS_CFG += -DWITH_EXAMPLES=OFF
 $(QUCS_BUILD)/Makefile: ref/qucs/README.md /usr/bin/g++
 	cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
 
-qucs/CMakeLists.txt: ref/qucs/qucs/CMakeLists.txt
+qucs/CMakeLists.txt: ref/qucs/CMakeLists.txt
 	cp $< $@
 
 tune: $(QUCS_BUILD)/Makefile qucs/CMakeLists.txt
-# cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
+	cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
 	cmake --build   $(QUCS_BUILD)
 	cmake --install $(QUCS_BUILD)

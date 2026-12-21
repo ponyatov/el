@@ -1,4 +1,0 @@
-[submodule "ref/qucs"]
-	path = ref/qucs
-	url = https://github.com/ra3xdh/qucs_s.git
-	branch = 26.2.0

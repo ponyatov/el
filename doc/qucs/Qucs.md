@@ -2,4 +2,7 @@
 ## Quite Universal Circuit Simulator with [[SPICE]]
 ### графический фронтенд к [[ng-spice]], [[Xyce]], [[SpiceOpus]] и [[Qucsator#RF]]
 
-![[U]]
+## [[Тюнинг]]
+### [[Сборка из исходного кода]]
+
+![[Лабораторные работы#Qucs]]

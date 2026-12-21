@@ -16,6 +16,12 @@ qucs:
 
 RF += ref/qucs/README.md
 ref/qucs/README.md:
+# cd tmp
+# git clone --depth=1 -o gh git@github.com:ponyatov/qucs_s.git
+# cd qucs_s
+# git checkout -b 26.2.0
+# git branch `whoami`
+# git push -uv gh `whoami`
 # $(GITREF) -b $(QUCS_VER) https://github.com/ra3xdh/qucs_s.git $(dir $@)
 # git submodule add -f --depth 1 -b 26.2.0 https://github.com/ra3xdh/qucs_s.git ref/qucs
 # cd ref/qucs ; git checkout -b 26.2.0 ; cd ../..

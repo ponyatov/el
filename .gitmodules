@@ -1,4 +1,4 @@
 [submodule "ref/qucs"]
-    path = ref/qucs
-    url = https://github.com/ra3xdh/qucs_s.git
-    shallow = true
+	path = ref/qucs
+	url = git@github.com:ponyatov/qucs_s.git
+	shallow = true

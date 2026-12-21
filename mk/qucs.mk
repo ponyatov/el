@@ -17,8 +17,8 @@ qucs:
 RF += ref/qucs/README.md
 ref/qucs/README.md:
 # $(GITREF) -b $(QUCS_VER) https://github.com/ra3xdh/qucs_s.git $(dir $@)
-	git submodule add -f --depth 1 -b 26.2.0 https://github.com/ra3xdh/qucs_s.git ref/qucs
-	cd ref/qucs ; git checkout -b 26.2.0 ; cd ../..
+# git submodule add -f --depth 1 -b 26.2.0 https://github.com/ra3xdh/qucs_s.git ref/qucs
+# cd ref/qucs ; git checkout -b 26.2.0 ; cd ../..
 	git submodule update --init
 
 # все RF-расширения выключены:

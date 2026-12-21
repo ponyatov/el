@@ -1,4 +1,5 @@
 [submodule "ref/qucs"]
 	path = ref/qucs
 	url = git@github.com:ponyatov/qucs_s.git
+	branch = dponyatov
 	shallow = true

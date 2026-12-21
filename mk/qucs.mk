@@ -2,17 +2,33 @@ RA3XDH      = https://download.opensuse.org/repositories/home:/ra3xdh/Debian_$(D
 RA3XDH_KEY  = /etc/apt/keyrings/ra3xdh.$(DEBIAN_VER).gpg
 RA3XDH_LIST = /etc/apt/sources.list.d/ra3xdh.$(DEBIAN_VER).list
 
+QUCS_SRC    = $(REF)/qucs
+QUCS_BUILD  = $(TMP)/qucs
+QUCS_PREFIX = $(CWD)
+
+QUCS_CFG += -DCMAKE_BUILD_TYPE=Release
+QUCS_CFG += -DCMAKE_INSTALL_PREFIX=$(QUCS_PREFIX)
+QUCS_CFG += -DWITH_RF_EXTENSIONS=OFF
+QUCS_CFG += -DWITH_QUCS_TOOLS=OFF
+QUCS_CFG += -DWITH_TRANSLATIONS=OFF
+QUCS_CFG += -DWITH_EXAMPLES=OFF
+QUCS_CFG += -DWITH_GOST=ON
+QUCS_CFG += -DWITH_EDITOR=code
+
 .PHONY: qucs
-qucs:
-	sudo rm -f /etc/apt/trusted.gpg.d/ra3xdh*.gpg /etc/apt/sources.list.d/ra3xdh*.list
-	sudo install -d -m 0755 /etc/apt/keyrings
-	curl -fsSL $(RA3XDH)/Release.key | gpg --dearmor | sudo tee $(RA3XDH_KEY) > /dev/null
-	echo 'deb [signed-by=$(RA3XDH_KEY)] $(RA3XDH)/ /' | sudo tee $(RA3XDH_LIST)
-	sudo apt update && \
-	sudo apt install -uy qucs-s octave ngspice
-	sudo mv /usr/share/qucs-s /usr/share/qucs-z
-	sudo ln -fs ~/el/qucs/lib /usr/share/qucs-s
-	mkdir -p ~/.config/qucs ; ln -fs ~/el/qucs/qucs_s.conf ~/.config/qucs/qucs_s.conf
+qucs: ref/qucs/README.md
+	cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
+	cmake --build   $(QUCS_BUILD)
+	cmake --install $(QUCS_BUILD)
+# sudo rm -f /etc/apt/trusted.gpg.d/ra3xdh*.gpg /etc/apt/sources.list.d/ra3xdh*.list
+# sudo install -d -m 0755 /etc/apt/keyrings
+# curl -fsSL $(RA3XDH)/Release.key | gpg --dearmor | sudo tee $(RA3XDH_KEY) > /dev/null
+# echo 'deb [signed-by=$(RA3XDH_KEY)] $(RA3XDH)/ /' | sudo tee $(RA3XDH_LIST)
+# sudo apt update && \
+# sudo apt install -uy qucs-s octave ngspice
+# sudo mv /usr/share/qucs-s /usr/share/qucs-z
+# sudo ln -fs ~/el/qucs/lib /usr/share/qucs-s
+# mkdir -p ~/.config/qucs ; ln -fs ~/el/qucs/qucs_s.conf ~/.config/qucs/qucs_s.conf
 
 RF += ref/qucs/README.md
 ref/qucs/README.md:
@@ -33,27 +49,3 @@ ref/qucs/README.md:
 
 /usr/bin/g++:
 	sudo apt update && sudo apt install -uy `cat dev.Debian`
-
-QUCS_SRC    = $(REF)/qucs
-QUCS_BUILD  = $(TMP)/qucs
-QUCS_PREFIX = $(CWD)
-
-QUCS_CFG += -DCMAKE_INSTALL_PREFIX=$(QUCS_PREFIX)
-QUCS_CFG += -DWITH_RF_EXTENSIONS=OFF
-QUCS_CFG += -DWITH_QUCS_TOOLS=OFF
-QUCS_CFG += -DWITH_TRANSLATIONS=OFF
-QUCS_CFG += -DWITH_EXAMPLES=OFF
-QUCS_CFG += -DWITH_GOST=ON
-
-.PHONY: tune
-
-$(QUCS_BUILD)/Makefile: ref/qucs/README.md /usr/bin/g++
-	cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
-
-qucs/CMakeLists.txt: ref/qucs/CMakeLists.txt
-	cp $< $@
-
-tune: $(QUCS_BUILD)/Makefile qucs/CMakeLists.txt
-	cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
-	cmake --build   $(QUCS_BUILD)
-	cmake --install $(QUCS_BUILD)

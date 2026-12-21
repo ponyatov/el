@@ -61,7 +61,7 @@
         "editor.defaultFormatter" : "xaver.clang-format",
         "editor.formatOnSave"     : false },
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
-    "C_Cpp.files.exclude": { "ref": true },
+    "C_Cpp.files.exclude": { "ref": false },
 
     // CMake
     "cmake.sourceDirectory" : "${workspaceFolder}",

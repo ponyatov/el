@@ -1,5 +1,4 @@
 git make curl fzf
 code meld
 python3 python3-venv python3-autopep8 python3-ply
-kicad qucs-s ngspice octave gnuplot pulseview
-wine libgtk2.0-0t64
+kicad ngspice octave gnuplot pulseview

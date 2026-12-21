@@ -16,7 +16,10 @@ qucs:
 
 RF += ref/qucs/README.md
 ref/qucs/README.md:
-	$(GITREF) -b $(QUCS_VER) https://github.com/ra3xdh/qucs_s.git $(dir $@)
+# $(GITREF) -b $(QUCS_VER) https://github.com/ra3xdh/qucs_s.git $(dir $@)
+	git submodule add -f --depth 1 -b 26.2.0 https://github.com/ra3xdh/qucs_s.git ref/qucs
+	cd ref/qucs ; git checkout -b 26.2.0 ; cd ../..
+	git submodule update --init
 
 # все RF-расширения выключены:
 # git -C $(dir $@) submodule update --init --recursive
@@ -33,6 +36,7 @@ QUCS_CFG += -DWITH_RF_EXTENSIONS=OFF
 QUCS_CFG += -DWITH_QUCS_TOOLS=OFF
 QUCS_CFG += -DWITH_TRANSLATIONS=OFF
 QUCS_CFG += -DWITH_EXAMPLES=OFF
+QUCS_CFG += -DWITH_GOST=ON
 
 .PHONY: tune
 

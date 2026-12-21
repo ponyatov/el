@@ -37,6 +37,7 @@ QUCS_CFG += -DWITH_QUCS_TOOLS=OFF
 $(QUCS_BUILD)/Makefile: ref/qucs/README.md /usr/bin/g++
 	cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
 
-tune: $(QUCS_BUILD)/Makefile
+tune: ref/qucs/README.md /usr/bin/g++
+	cmake -S $(QUCS_SRC) -B $(QUCS_BUILD) $(QUCS_CFG)
 # cmake --build   $(QUCS_BUILD)
 # cmake --install $(QUCS_BUILD)

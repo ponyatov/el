@@ -53,7 +53,7 @@ endif()
 
 enable_testing()
 
-
+if(WITH_QUCS_TOOLS)
 add_subdirectory( qucs )
 #add_subdirectory( converter )
 add_subdirectory( qucs-activefilter )
@@ -63,6 +63,9 @@ add_subdirectory( qucs-filter )
 add_subdirectory( library )
 add_subdirectory( qucs-transcalc )
 add_subdirectory( qucs-powercombining )
+endif(WITH_QUCS_TOOLS)
+
+if(WITH_RF_EXTENSIONS)
 
 if(EXISTS ${CMAKE_SOURCE_DIR}/qucs-s-spar-viewer/CMakeLists.txt)
     add_subdirectory( qucs-s-spar-viewer )
@@ -83,6 +86,7 @@ else()
 	message("RxCalc submodule not found. Please update submodules")
 endif()
 
+endif(WITH_RF_EXTENSIONS)
 
 IF (UPDATE_TRANSLATIONS)
   file(GLOB_RECURSE FILES_TO_TRANSLATE "*.cpp" "*.h" "*.ui")

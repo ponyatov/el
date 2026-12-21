@@ -51,7 +51,7 @@
     "clang-format.executable"     : "clang-format",
     "clang-format.fallbackStyle"  : "Google",
     "clang-format.style"          : "file",
-    "clang-format.assumeFilename" : ".clang-format",
+    "clang-format.assumeFilename" : "${workspaceFolder}/.clang-format",
 
     // C++
     "[c]"  : {

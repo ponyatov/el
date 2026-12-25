@@ -1,6 +1,8 @@
+extensions:  kicad_pro
+desctiption: печатная плата KiCAD
+
 kicad_pro: inherit json
 format: @/.prettierrc
-
 {
 
     board: {
@@ -10,11 +12,20 @@ format: @/.prettierrc
             diff_pair_dimensions: []
             drc_exclusions: []
             rules: {}
-            // ширина дорожек
-            track_widths: []
-            // размеры via
-            via_dimensions: []
+            track_widths: [] ///< ширина дорожек
+            via_dimensions: [] ///< размеры via
         }
+        ipc2581: option {
+            dist: string = ""
+            distpn: string = ""
+            internal_id: string = ""
+            mfg: string = ""
+            mpn: string = ""
+        }
+        layer_pairs: option []
+        layer_presets: option []
+        3dviewports: option viewport[]
+        viewports: option viewport[]
     }
 
 
@@ -33,13 +44,36 @@ format: @/.prettierrc
 
     net_settings: {
         classes: net_class[]
-        meta : { version: int = 0 }
+        meta : option { version: int = 0|4 }
+        net_colors: option = null
+        netclass_assignments: option = null
+        netclass_patterns: option []
+    }
+
+    cvpcb: option {
+        equivalence_files: []
     }
 
     pcbnew: [
         // описание макета страницы (основная надпись, рамки,..)
         page_layout_descr_file: string = ""
+        last_paths: option {
+            gencad: string = ""
+            idf: string = ""
+            netlist: string = ""
+            plot   : string = ""
+            pos_files: string = ""
+            specctra_dsn: string = ""
+            step: string = ""
+            svg     : string = ""
+            vrml: string = ""
+        }
     ]
+
+    schematic: option {
+        legacy_lib_dir: string = ""
+        legacy_lib_list: []
+    }
 
     // схемы
     sheets: sheet[]

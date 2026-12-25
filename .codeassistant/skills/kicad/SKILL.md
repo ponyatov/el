@@ -33,3 +33,4 @@ kicad
   - `.kicad_pro` проект
   - `.kicad_sch` схема
   - `.kicad_pcb` плата
+  - `.kicad_prl` локальные настройки проекта

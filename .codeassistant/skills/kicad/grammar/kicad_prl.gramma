@@ -1,0 +1,40 @@
+extensions:  kicad_prl
+desctiption: локальные настройки проекта
+
+kicad_pro: inherit json
+format: @/.prettierrc
+
+{
+    board: {
+        active_layer: int = 0
+        active_layer_preset: string = ""
+        auto_track_width: bool = true
+        hidden_netclasses: []
+        hidden_nets: []
+        high_contrast_mode: int =0
+        net_color_mode: int = 1
+
+        opacity:{ <key>:float(0.0) }
+        selection_filter:{ <key>:bool }
+        visible_items: string []
+        visible_layers: string = "ffffffff_ffffffff_ffffffff_ffffffff"
+        zone_display_mode: int = 0
+    }
+    git: {
+        repo_type: string = ""
+        repo_username: string = ""
+        ssh_key: string = ""
+    }
+    meta: {
+        filename: string = current_file()
+        version: int = 5
+    }
+    net_inspector_panel: {}
+    open_jobsets: []
+    project: {
+        files: []
+    }
+    schematic: {
+        selection_filter
+    }
+}

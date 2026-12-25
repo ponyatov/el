@@ -1,0 +1,53 @@
+kicad_pro: inherit json
+format: @/.prettierrc
+
+{
+
+    board: {
+        // задание правил проектирования на уровне проекта
+        design_settings: {
+            defaults: {}
+            diff_pair_dimensions: []
+            drc_exclusions: []
+            rules: {}
+            // ширина дорожек
+            track_widths: []
+            // размеры via
+            via_dimensions: []
+        }
+    }
+
+
+    // привязанные библиотеки (на уровне проекта)
+    libraries: {
+        pinned_footprint_libs: lib[]
+        pinned_symbol_libs: lib[]
+    }
+
+    meta : {
+        // шаблон проекта по умолчанию:
+        // `/usr/share/kicad/template/kicad.kicad_pro`
+        filename: string = "kicad.kicad_pro" 
+        version: int = 1
+    }
+
+    net_settings: {
+        classes: net_class[]
+        meta : { version: int = 0 }
+    }
+
+    pcbnew: [
+        // описание макета страницы (основная надпись, рамки,..)
+        page_layout_descr_file: string = ""
+    ]
+
+    // схемы
+    sheets: sheet[]
+
+    // платы
+    boards: board[]
+
+    // текстовые переменные (для подстановки)
+    text_variables: {}
+
+}

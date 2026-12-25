@@ -9,7 +9,8 @@
     },
     "files.associations": {
         "ws.?": "jsonc",
-        "*.ini": "bcx", "*.f": "bcx"
+        "*.ini": "bcx", "*.f": "bcx",
+        "*.kicad_pro": "jsonc"
     },
 
     // editor

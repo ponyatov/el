@@ -5,6 +5,8 @@ description: SPICE-моделирование электронных схем �
 
 # SPICE
 
+version: 44.2
+
 Программа схемотехнического моделирования, работает в пакетном режиме:
 текстовые входные файлы (нетлисты) и текстовые выходные файлы с результатами.
 Графическая оболочка нужна для ввода схем и отображения результатов, но
@@ -13,26 +15,28 @@ description: SPICE-моделирование электронных схем �
 Текстовые форматы ввода/вывода удобны для автоматизации скриптами на
 [`Maxima`](doc/maxima/Maxima.md:1), [`Python`](src:1) или [`C++`](doc/cpp/C++.md:1).
 
+## apt
+
+```
+ngspice
+```
+
 ## Движки
 
-- [`ng-spice`](doc/spice/ng-spice.md:1) — GNU SPICE, преемник Berkeley 3f5 + XSPICE + Cider; нет своего GUI
-- [`Xyce`](doc/spice/Xyce.md:1) — параллельный симулятор Sandia
-- [`SpiceOpus`](doc/spice/SpiceOpus.md:1)
-- [`Qucsator`](doc/spice/Qucsator.md:1) — ядро Qucs для RF/СВЧ (S-параметры, гармонический баланс)
+- [[ng-spice]] — GNU SPICE, преемник Berkeley 3f5 + XSPICE + Cider; нет своего GUI
+- [[Qucsator]] — ядро Qucs для RF/СВЧ (S-параметры, гармонический баланс)
+
+не используются:
+
+- [[Xyce]] — параллельный симулятор Sandia
+- [[SpiceOpus]]
 
 ## Графические оболочки
 
-- [`Qucs`](doc/qucs/Qucs.md:1) — Qucs-S (графический фронтенд к движкам)
-- [`KiCAD`](doc/pcb/KiCAD.md:1) — EDA
-- TINA
-
-## Модели компонентов
-
-SPICE-модели биполярных транзисторов в [`doc/spice/bipolar/`](doc/spice/bipolar:1)
-(2N2222, BC337, КТ315 и др.). Модель компонента в библиотеке Qucs описывается
-блоком `.Def: ... .Def:End` внутри `<Model>` (см. [`GOST.lib`](qucs/lib/library/GOST.lib:1)).
+- [[Qucs]] — Qucs-S (графический фронтенд к движкам)
+- [[KiCAD]] — EDA
 
 ## Интеграция
 
-Схема (`.sch`) → нетлист (`.cir`) → моделирование → визуализация результатов.
-Полный поток данных: [`doc/qucs/data flow.md`](doc/qucs/data%20flow.md:1).
+- Схема (`.sch`) → нетлист (`.cir`) → моделирование → визуализация результатов.
+- Полный поток данных: [[data flow]]

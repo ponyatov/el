@@ -6,4 +6,5 @@
 .stfolder/
 .sync*/
 *.sync-conflict*
+*.pyc
 !.gitignore

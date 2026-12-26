@@ -1,2 +1,2 @@
 #!/bin/sh
-QT_QPA_PLATFORMTHEME= ~/el/bin/qux &
+QT_QPA_PLATFORMTHEME= qucs-s &

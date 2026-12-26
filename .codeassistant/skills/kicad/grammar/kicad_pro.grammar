@@ -1,0 +1,87 @@
+extensions:  kicad_pro
+desctiption: печатная плата KiCAD
+
+kicad_pro: inherit json
+format: @/.prettierrc
+{
+
+    board: {
+        // задание правил проектирования на уровне проекта
+        design_settings: {
+            defaults: {}
+            diff_pair_dimensions: []
+            drc_exclusions: []
+            rules: {}
+            track_widths: [] ///< ширина дорожек
+            via_dimensions: [] ///< размеры via
+        }
+        ipc2581: option {
+            dist: string = ""
+            distpn: string = ""
+            internal_id: string = ""
+            mfg: string = ""
+            mpn: string = ""
+        }
+        layer_pairs: option []
+        layer_presets: option []
+        3dviewports: option viewport[]
+        viewports: option viewport[]
+    }
+
+
+    // привязанные библиотеки (на уровне проекта)
+    libraries: {
+        pinned_footprint_libs: lib[]
+        pinned_symbol_libs: lib[]
+    }
+
+    meta : {
+        // шаблон проекта по умолчанию:
+        // `/usr/share/kicad/template/kicad.kicad_pro`
+        filename: string = "kicad.kicad_pro" 
+        version: int = 1
+    }
+
+    net_settings: {
+        classes: net_class[]
+        meta : option { version: int = 0|4 }
+        net_colors: option = null
+        netclass_assignments: option = null
+        netclass_patterns: option []
+    }
+
+    cvpcb: option {
+        equivalence_files: []
+    }
+
+    pcbnew: [
+        // описание макета страницы (основная надпись, рамки,..)
+        page_layout_descr_file: string = ""
+        last_paths: option {
+            gencad: string = ""
+            idf: string = ""
+            netlist: string = ""
+            plot   : string = ""
+            pos_files: string = ""
+            specctra_dsn: string = ""
+            step: string = ""
+            svg     : string = ""
+            vrml: string = ""
+        }
+    ]
+
+    schematic: option {
+        legacy_lib_dir: string = ""
+        legacy_lib_list: []
+    }
+
+    // схемы
+    sheets: sheet[]
+
+    // платы
+    boards: board[]
+
+    // текстовые переменные (для подстановки)
+    text_variables: {}
+
+}

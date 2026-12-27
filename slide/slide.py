@@ -34,7 +34,9 @@ from xml.sax.saxutils import escape as xml_escape
 WIDTH, HEIGHT = 1920, 1080          # пиксели, горизонтальная ориентация
 MM_W, MM_H = 114, 64                 # физический размер экрана, мм (Honor STF-L09)
 BG = "#222222"                       # тёмный фон
-MIN_FONT_PX = 52                     # >= 3 мм при 1080 px / 64 мм
+MIN_FONT_PX = 34                     # >= 2 мм при 1080 px / 64 мм
+MM_PX = HEIGHT / MM_H                # px на 1 мм по вертикали (~16.9)
+PAD_PX = round(2 * MM_PX)            # поля 2 мм по краям слайда
 
 # --- параметры выходного видео (требования RuTube) ------------------------- #
 # контейнер MP4, H.264 High@4.1, yuv420p, 25 fps, AAC 48 кГц stereo,
@@ -61,7 +63,7 @@ TEMPLATE = """<!doctype html>
   }
   .slide {
     width:__W__px; height:__H__px; box-sizing:border-box;
-    padding:96px 72px; display:flex; flex-direction:column;
+    padding:__PAD__px; display:flex; flex-direction:column;
     justify-content:center;
     background:__BG__; color:#e8e8e8;
     font-family:'DejaVu Sans','Liberation Sans',sans-serif;
@@ -140,13 +142,14 @@ __BODY__
 class Block:
     """Один логический блок слайда: вёрстка + текст для озвучки."""
 
-    __slots__ = ("kind", "text", "src", "raw")
+    __slots__ = ("kind", "text", "src", "raw", "level")
 
-    def __init__(self, kind, text, src=None, raw=None):
+    def __init__(self, kind, text, src=None, raw=None, level=0):
         self.kind = kind            # h1..h6 | li | p | img
         self.text = text            # очищенный текст (для TTS и субтитров)
         self.src = src              # путь картинки для kind == "img"
         self.raw = text if raw is None else raw  # исходный inline-markdown
+        self.level = level          # уровень вложенности списка (0 — верхний)
 
 
 # --- разбор Markdown ------------------------------------------------------- #
@@ -168,9 +171,14 @@ def clean(text):
 
 
 def parse_md(text):
-    """Markdown -> список Block (заголовки, пункты, абзацы, картинки)."""
+    """Markdown -> список Block (заголовки, пункты, абзацы, картинки).
+
+    Отступ пункта списка задаёт уровень вложенности: `    - child` внутри
+    `- parent` рендерится вложенным пунктом (см. `Block.level`).
+    """
     blocks = []
     para = []
+    indents = []                    # стек ширин отступов открытых уровней
 
     def flush():
         if para:
@@ -184,11 +192,13 @@ def parse_md(text):
         stripped = line.strip()
         if not stripped or stripped.startswith("<!--"):
             flush()
+            indents.clear()         # пустая строка закрывает список
             continue
 
         m = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if m:
             flush()
+            indents.clear()
             blocks.append(Block(f"h{len(m.group(1))}", clean(m.group(2)),
                                 raw=m.group(2)))
             continue
@@ -196,6 +206,7 @@ def parse_md(text):
         m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
         if m:
             flush()
+            indents.clear()
             blocks.append(Block("img", clean(m.group(1)), src=m.group(2),
                                 raw=m.group(1)))
             continue
@@ -203,9 +214,16 @@ def parse_md(text):
         m = re.match(r"^(?:[-*+]|\d+[.)])\s+(.*)$", stripped)
         if m:
             flush()
-            blocks.append(Block("li", clean(m.group(1)), raw=m.group(1)))
+            indent = len(line) - len(line.lstrip())
+            while indents and indent < indents[-1]:   # закрываем уровни
+                indents.pop()
+            if not indents or indent > indents[-1]:   # открываем новый
+                indents.append(indent)
+            blocks.append(Block("li", clean(m.group(1)), raw=m.group(1),
+                                level=len(indents) - 1))
             continue
 
+        indents.clear()             # обычный абзац прерывает список
         para.append(stripped)
 
     flush()
@@ -265,6 +283,10 @@ def build_html(blocks, active, md, lang):
         if b.kind == "img":
             inner = (f'<img src="{resolve_src(b.src, md)}" '
                      f'alt="{html.escape(b.text)}">')
+        elif b.kind == "li":
+            lvl = getattr(b, "level", 0)
+            style = f' style="margin-left:{lvl * 64}px"' if lvl else ""
+            inner = f'<p class="li"{style}>{inline_html(b.raw)}</p>'
         else:
             tag = b.kind if re.fullmatch(r"h[1-6]", b.kind) else "p"
             inner = f"<{tag}>{inline_html(b.raw)}</{tag}>"
@@ -278,6 +300,7 @@ def build_html(blocks, active, md, lang):
             .replace("__MW__", str(MM_W))
             .replace("__MH__", str(MM_H))
             .replace("__MIN__", str(MIN_FONT_PX))
+            .replace("__PAD__", str(PAD_PX))
             .replace("__BODY__", "\n".join(items)))
 
 

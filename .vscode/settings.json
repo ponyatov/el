@@ -2,6 +2,8 @@
     // files
     "files.exclude": {
         "doc/html": true, "**/node_modules": true,
+        "**/__pycache__": true,
+        ".stfolder": true
     },
     "files.watcherExclude": {
         "ref/**": true,

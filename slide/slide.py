@@ -6,7 +6,7 @@
 #   2. каждый блок -> речевой фрагмент через TTS (piper или espeak-ng)
 #   3. из длительностей фрагментов -> субтитры SRT
 #   4. слайд рендерится в PNG на каждый фрагмент, активный блок подсвечен
-#   5. PNG+аудио склеиваются через ffmpeg в вертикальное видео 1080x1920
+#   5. PNG+аудио склеиваются через ffmpeg в горизонтальное видео 1920x1080
 #
 # Требуется:
 #   - python3
@@ -62,10 +62,12 @@ TEMPLATE = """<!doctype html>
   .slide {
     width:__W__px; height:__H__px; box-sizing:border-box;
     padding:96px 72px; display:flex; flex-direction:column;
-    gap:32px; justify-content:center;
+    justify-content:center;
     background:__BG__; color:#e8e8e8;
     font-family:'DejaVu Sans','Liberation Sans',sans-serif;
   }
+  /* содержимое авто-масштабируется скриптом, чтобы весь слайд уместился в кадр */
+  .content { display:flex; flex-direction:column; gap:32px; }
   .blk { opacity:.30; }
   .blk.static { opacity:1; }
   .blk.active { opacity:1; }
@@ -75,7 +77,7 @@ TEMPLATE = """<!doctype html>
   h1 { font-size:104px; line-height:1.1; margin:0; }
   h2 { font-size:76px;  line-height:1.15; margin:0; }
   h3 { font-size:60px;  line-height:1.2;  margin:0; }
-  h4, h5, h6 { font-size:52px; margin:0; }
+  h4, h5, h6 { font-size:__MIN__px; margin:0; }
   p  { font-size:56px; line-height:1.3; margin:0; }
   .li { font-size:56px; line-height:1.3; }
   .li::before { content:'\\2022 '; color:#888; }
@@ -84,20 +86,49 @@ TEMPLATE = """<!doctype html>
 </head>
 <body>
 <div id="stage">
-<div class="slide">
+<div class="slide" id="slide">
+<div class="content" id="content">
 __BODY__
+</div>
 </div>
 </div>
 <script>
   (function () {
-    var W = __W__, H = __H__, stage = document.getElementById('stage');
-    function fit() {
+    var W = __W__, H = __H__;
+    var stage = document.getElementById('stage');
+    var slide = document.getElementById('slide');
+    var content = document.getElementById('content');
+
+    /* масштаб слайда под окно браузера (превью в реальном браузере) */
+    function fitWindow() {
       var s = Math.min(window.innerWidth / W, window.innerHeight / H);
       stage.style.transform = 'scale(' + s + ')';
       stage.style.left = Math.max(0, (window.innerWidth - W * s) / 2) + 'px';
       stage.style.top = Math.max(0, (window.innerHeight - H * s) / 2) + 'px';
     }
+
+    /* авто-подгонка содержимого: ужать, чтобы весь слайд уместился в кадр */
+    function fitContent() {
+      var cs = window.getComputedStyle(slide);
+      var avail = slide.clientHeight
+        - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      var innerW = slide.clientWidth
+        - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var z = 1, hn = 0;
+      for (var i = 0; i < 6; i++) {
+        content.style.zoom = 1;
+        content.style.width = (innerW / z) + 'px';
+        hn = content.scrollHeight;
+        if (z * hn <= avail) break;
+        z = Math.max(0.1, avail / hn);
+      }
+      content.style.zoom = z;
+      content.style.width = (innerW / z) + 'px';
+    }
+
+    function fit() { fitContent(); fitWindow(); }
     window.addEventListener('resize', fit);
+    window.addEventListener('load', fit);
     fit();
   })();
 </script>
@@ -246,6 +277,7 @@ def build_html(blocks, active, md, lang):
             .replace("__H__", str(HEIGHT))
             .replace("__MW__", str(MM_W))
             .replace("__MH__", str(MM_H))
+            .replace("__MIN__", str(MIN_FONT_PX))
             .replace("__BODY__", "\n".join(items)))
 
 

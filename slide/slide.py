@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 # --- вёрстка (см. slide/README.md) ----------------------------------------- #
 WIDTH, HEIGHT = 1080, 1920          # пиксели, портрет под телефон
@@ -187,6 +188,9 @@ def build_html(blocks, active, md, lang):
 
 def render_png(html_file, out_png):
     """HTML -> PNG (chromium headless или wkhtmltoimage)."""
+    html_file = Path(html_file).resolve()
+    out_png = Path(out_png).resolve()
+    out_png.parent.mkdir(parents=True, exist_ok=True)
     for name in ("chromium", "chromium-browser", "google-chrome"):
         exe = shutil.which(name)
         if exe:
@@ -294,6 +298,24 @@ def write_srt(cues, path):
     path.write_text("\n".join(out), encoding="utf-8")
 
 
+def write_xspf(path, videos, title):
+    """Плейлист XSPF (VLC) из списка видеофайлов."""
+    tracks = []
+    for v in videos:
+        v = Path(v)
+        tracks.append(
+            "    <track>\n"
+            f"      <title>{xml_escape(v.stem)}</title>\n"
+            f"      <location>{xml_escape(v.resolve().as_uri())}</location>\n"
+            "    </track>")
+    doc = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+           '<playlist version="1" xmlns="http://xspf.org/ns/0/">\n'
+           f"  <title>{xml_escape(title)}</title>\n"
+           "  <trackList>\n" + "\n".join(tracks) + "\n  </trackList>\n"
+           "</playlist>\n")
+    Path(path).write_text(doc, encoding="utf-8")
+
+
 # --- сборка видео ---------------------------------------------------------- #
 
 def build_video(parts, out, srt_file):
@@ -334,8 +356,11 @@ def render_segment(blocks, index, md, lang, png, wav, part, dur):
 
 def main():
     ap = argparse.ArgumentParser(description="Markdown -> озвученный видеослайд")
-    ap.add_argument("input", help="исходный .md файл слайда")
+    ap.add_argument("input", nargs="?", help="исходный .md файл слайда")
     ap.add_argument("-o", "--output", help="выходной .mp4 (рядом с .md)")
+    ap.add_argument("--playlist", help="собрать XSPF-плейлист из */video/*.mp4")
+    ap.add_argument("--title", default="Схемотехника и Встраиваемые системы",
+                    help="заголовок плейлиста XSPF")
     ap.add_argument("--lang", default="ru", help="язык озвучки/субтитров (ru/en)")
     ap.add_argument("--tts", default="auto", choices=["auto", "piper", "espeak"],
                     help="движок озвучки (auto: piper, иначе espeak)")
@@ -344,6 +369,16 @@ def main():
     ap.add_argument("--workdir", help="рабочий каталог (по умолчанию временный)")
     ap.add_argument("--png", help="отрендерить статичный слайд в PNG и выйти")
     args = ap.parse_args()
+
+    # режим плейлиста: собрать XSPF из готовых видео
+    if args.playlist:
+        videos = sorted(Path(".").glob("**/video/*.mp4"))
+        write_xspf(args.playlist, videos, args.title)
+        print(f"OK {args.playlist} ({len(videos)} дорожек)")
+        return
+
+    if not args.input:
+        ap.error("нужен входной .md файл или --playlist")
 
     md = Path(args.input)
     if not md.is_file():

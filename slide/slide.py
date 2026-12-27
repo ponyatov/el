@@ -3,21 +3,29 @@
 #
 # Конвейер:
 #   1. Markdown -> блоки (заголовки/пункты/абзацы/картинки)
-#   2. каждый блок -> речевой фрагмент через TTS (piper или espeak-ng)
+#   2. часть озвучки (после строки `---`) -> речевые фрагменты через TTS (piper)
 #   3. из длительностей фрагментов -> субтитры SRT
-#   4. слайд рендерится в PNG на каждый фрагмент, активный блок подсвечен
+#   4. слайд рендерится в PNG (статично при наличии `---`, иначе с подсветкой)
 #   5. PNG+аудио склеиваются через ffmpeg в горизонтальное видео 1920x1080
+#
+# Формат слайда:
+#   <разметка слайда>
+#   ---
+#   <текст озвучки: абзацы = отдельные аудиофрагменты/субтитры>
+#   Строка `---` отделяет слайд от озвучки: слайд показывается статично,
+#   озвучка идёт звуковой дорожкой. Без `---` весь файл — слайд, а его блоки
+#   озвучиваются по очереди с подсветкой активного блока.
 #
 # Требуется:
 #   - python3
 #   - ffmpeg + ffprobe
-#   - TTS: piper (модель в $PIPER_RU_MODEL / $PIPER_EN_MODEL) или espeak-ng
+#   - TTS: piper (модель в $PIPER_RU_MODEL / $PIPER_EN_MODEL)
 #   - рендер HTML->PNG: chromium | chromium-browser | google-chrome | wkhtmltoimage
 #
 # Примеры:
 #   slide/slide.py slide/0_Введение/1_Темы/1_Схемотехника.md -o /tmp/1.mp4
 #   slide/slide.py slide.md --lang en --keep --workdir /tmp/work
-#   PIPER_RU_MODEL=/opt/piper/ru_RU-irina-medium.onnx slide/slide.py slide.md
+#   PIPER_RU_MODEL=/opt/piper/ru_RU-dmitri-medium.onnx slide/slide.py slide.md
 
 import argparse
 import html
@@ -230,7 +238,58 @@ def parse_md(text):
     return blocks
 
 
+# --- разделение слайда и озвучки ------------------------------------------- #
+
+NARRATION_SEP = re.compile(r"^\s*-{3,}\s*$")   # строка-разделитель `---`
+
+
+def split_source(text):
+    """Делит исходник на часть слайда и часть озвучки по строке `---`.
+
+    Возвращает `(slide_text, narration_text)`. Если разделителя нет,
+    `narration_text is None` — весь файл считается слайдом, а его блоки
+    озвучиваются по очереди с подсветкой.
+    """
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if NARRATION_SEP.match(line):
+            return "\n".join(lines[:i]), "\n".join(lines[i + 1:])
+    return text, None
+
+
+def parse_narration(text):
+    """Часть озвучки -> список речевых фрагментов (абзацы по пустым строкам)."""
+    frags, para = [], []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("<!--"):
+            if para:
+                frags.append(clean(" ".join(para)))
+                para.clear()
+        else:
+            para.append(stripped)
+    if para:
+        frags.append(clean(" ".join(para)))
+    return [f for f in frags if f]
+
+
 # --- вёрстка HTML и рендер PNG -------------------------------------------- #
+
+def fragment_dir(md):
+    """Каталог видеофрагмента — первый уровень под корнем `slide/`.
+
+    Каталоги `png/` и `video/` общие для всего видеофрагмента и лежат на его
+    верхнем уровне (напр. `slide/0_Введение/png`, `slide/0_Введение/video`),
+    а не рядом с каждым отдельным `.md`-файлом слайда.
+    """
+    md = Path(md).resolve()
+    root = Path(__file__).resolve().parent
+    try:
+        rel = md.relative_to(root)
+    except ValueError:                      # .md вне корня slide/
+        return md.parent
+    return root / rel.parts[0] if len(rel.parts) > 1 else md.parent
+
 
 def resolve_src(src, md):
     """Относительный путь картинки -> абсолютный file:// URI."""
@@ -324,23 +383,31 @@ def render_png(html_file, out_png):
     sys.exit("нет рендера HTML->PNG: установите chromium или wkhtmltopdf")
 
 
-# --- TTS ------------------------------------------------------------------- #
+# --- TTS (piper) ----------------------------------------------------------- #
 
-def synth_piper(text, out_wav, model):
-    run([shutil.which("piper"), "--model", model, "--output_file", str(out_wav)],
+def find_piper():
+    """Путь к piper: из PATH, иначе из репозитория (`bin/piper`)."""
+    exe = shutil.which("piper")
+    if exe:
+        return exe
+    local = Path(__file__).resolve().parent.parent / "bin" / "piper"
+    return str(local) if local.is_file() else None
+
+
+def synth_piper(text, out_wav, model, exe="piper"):
+    run([exe, "--model", model, "--output_file", str(out_wav)],
         input=text.encode("utf-8"))
 
 
-def synth_espeak(text, out_wav, lang):
-    voice = {"ru": "ru", "en": "en"}.get(lang, lang)
-    run(["espeak-ng", "-v", voice, "-s", "150", "-w", str(out_wav), text])
-
-
 def find_piper_model(lang):
-    """Ищет .onnx-модель piper: env-переменная или стандартные каталоги."""
+    """Ищет .onnx-модель piper: env-переменная, имя голоса или стандартные каталоги."""
     for var in (f"PIPER_{lang.upper()}_MODEL", "PIPER_MODEL"):
         if os.environ.get(var):
             return os.environ[var]
+    # имя голоса (напр. dmitri — мужской) можно задать явно:
+    #   PIPER_RU_VOICE=dmitri  или общий PIPER_VOICE=dmitri
+    voice = (os.environ.get(f"PIPER_{lang.upper()}_VOICE")
+             or os.environ.get("PIPER_VOICE"))
     dirs = [
         Path.home() / ".local/share/piper",
         Path.home() / ".local/share/piper/voices",
@@ -349,24 +416,27 @@ def find_piper_model(lang):
         Path("/usr/share/piper/voices"),
     ]
     for d in dirs:
-        if d.is_dir():
-            for f in sorted(d.glob(f"*{lang}*.onnx")):
+        if not d.is_dir():
+            continue
+        if voice:
+            for f in sorted(d.glob(f"*{voice}*.onnx")):
                 return str(f)
+        for f in sorted(d.glob(f"*{lang}*.onnx")):
+            return str(f)
     return None
 
 
-def make_tts(lang, engine="auto"):
-    """Выбирает движок озвучки: piper — по умолчанию, иначе espeak-ng."""
-    piper = shutil.which("piper")
-    model = find_piper_model(lang) if piper else None
-    if engine in ("auto", "piper") and piper and model:
-        return lambda text, out: synth_piper(text, out, model)
-    if engine == "piper":
+def make_tts(lang):
+    """Озвучка только через piper (офлайн)."""
+    exe = find_piper()
+    if not exe:
+        sys.exit("нет piper: установите piper или положите исполняемый "
+                 "файл в bin/piper")
+    model = find_piper_model(lang)
+    if not model:
         sys.exit(f"piper: не найдена модель для языка {lang} "
                  f"(задайте PIPER_{lang.upper()}_MODEL)")
-    if shutil.which("espeak-ng"):
-        return lambda text, out: synth_espeak(text, out, lang)
-    sys.exit("нет TTS: установите piper (с моделью) или espeak-ng")
+    return lambda text, out: synth_piper(text, out, model, exe)
 
 
 # --- вспомогательные утилиты ---------------------------------------------- #
@@ -462,12 +532,17 @@ def build_video(parts, out, srt_file):
     run(["ffmpeg", "-y", "-i", concat, "-c", "copy", *RUTUBE_MUX, out])
 
 
+def still_video(png, wav, part, dur):
+    """Из статичного PNG и аудио собирает видеофрагмент заданной длительности."""
+    run(["ffmpeg", "-y", "-loop", "1", "-i", png, "-i", wav,
+         *RUTUBE_VCODEC, *RUTUBE_ACODEC, "-t", f"{dur:.3f}", part])
+
+
 def render_segment(blocks, index, md, lang, png, wav, part, dur):
     html_file = png.with_suffix(".html")
     html_file.write_text(build_html(blocks, index, md, lang), encoding="utf-8")
     render_png(html_file, png)
-    run(["ffmpeg", "-y", "-loop", "1", "-i", png, "-i", wav,
-         *RUTUBE_VCODEC, *RUTUBE_ACODEC, "-t", f"{dur:.3f}", part])
+    still_video(png, wav, part, dur)
 
 
 # --- точка входа ----------------------------------------------------------- #
@@ -475,17 +550,19 @@ def render_segment(blocks, index, md, lang, png, wav, part, dur):
 def main():
     ap = argparse.ArgumentParser(description="Markdown -> озвученный видеослайд")
     ap.add_argument("input", nargs="?", help="исходный .md файл слайда")
-    ap.add_argument("-o", "--output", help="выходной .mp4 (рядом с .md)")
+    ap.add_argument("-o", "--output",
+                    help="выходной .mp4 (по умолчанию <фрагмент>/video/<имя>.mp4)")
     ap.add_argument("--playlist", help="собрать XSPF-плейлист из */video/*.mp4")
     ap.add_argument("--title", default="Схемотехника и Встраиваемые системы",
                     help="заголовок плейлиста XSPF")
     ap.add_argument("--lang", default="ru", help="язык озвучки/субтитров (ru/en)")
-    ap.add_argument("--tts", default="auto", choices=["auto", "piper", "espeak"],
-                    help="движок озвучки (auto: piper, иначе espeak)")
     ap.add_argument("--no-subs", action="store_true", help="не вжигать субтитры")
     ap.add_argument("--keep", action="store_true", help="не удалять рабочий каталог")
     ap.add_argument("--workdir", help="рабочий каталог (по умолчанию временный)")
-    ap.add_argument("--png", help="отрендерить статичный слайд в PNG и выйти")
+    ap.add_argument("--png", nargs="?", const=True, default=None,
+                    help="отрендерить статичный слайд в PNG и выйти "
+                         "(необязательный путь, по умолчанию "
+                         "<фрагмент>/png/<имя>.png)")
     args = ap.parse_args()
 
     # режим плейлиста: собрать XSPF из готовых видео
@@ -502,13 +579,26 @@ def main():
     if not md.is_file():
         sys.exit(f"нет файла: {md}")
 
-    blocks = parse_md(md.read_text(encoding="utf-8"))
+    slide_text, narr_text = split_source(md.read_text(encoding="utf-8"))
+
+    blocks = parse_md(slide_text)
     if not blocks:
         sys.exit("пустой слайд")
 
+    # фрагменты озвучки и режим кадров:
+    #   есть `---` -> слайд статичен, озвучка = абзацы после `---`
+    #   нет  `---` -> слайд = озвучка, блоки идут по очереди с подсветкой
+    if narr_text is not None:
+        segments = [(None, t) for t in parse_narration(narr_text)]
+        static = True
+    else:
+        segments = [(i, b.text) for i, b in enumerate(blocks) if b.text]
+        static = False
+
     # режим превью: один статичный PNG без озвучки
     if args.png:
-        png = Path(args.png)
+        png = (fragment_dir(md) / "png" / (md.stem + ".png")
+               if args.png is True else Path(args.png))
         png.parent.mkdir(parents=True, exist_ok=True)
         html_file = png.with_suffix(".html")
         html_file.write_text(build_html(blocks, None, md, args.lang),
@@ -517,41 +607,55 @@ def main():
         print(f"OK {png}")
         return
 
-    out = (Path(args.output) if args.output
-           else md.parent / "video" / (md.stem + ".mp4"))
-
-    # сегменты = блоки с непустым текстом (остальные показываются статично)
-    segments = [(i, b) for i, b in enumerate(blocks) if b.text]
     if not segments:
         sys.exit("нет текста для озвучки")
+
+    out = (Path(args.output) if args.output
+           else fragment_dir(md) / "video" / (md.stem + ".mp4"))
 
     work = Path(args.workdir) if args.workdir else Path(tempfile.mkdtemp("slide."))
     work.mkdir(parents=True, exist_ok=True)
     try:
-        tts = make_tts(args.lang, args.tts)
+        tts = make_tts(args.lang)
 
         # 1) озвучка фрагментов + тайминги
         cues, t = [], 0.0
-        for j, (_i, b) in enumerate(segments):
+        for j, (_i, text) in enumerate(segments):
             wav = work / f"seg{j:03d}.wav"
-            tts(b.text, wav)
+            tts(text, wav)
             d = duration(wav)
-            cues.append((t, t + d, b.text))
+            cues.append((t, t + d, text))
             t += d
 
-        # 2) субтитры
-        srt_file = work / f"subs.{args.lang}.srt"
+        # 2) субтитры: сохраняем рядом с видео (<имя>.<язык>.srt)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        srt_file = out.parent / f"{out.stem}.{args.lang}.srt"
         write_srt(cues, srt_file)
 
-        # 3) кадры с подсветкой + сегменты видео
+        # 3) кадры + сегменты видео
         parts = []
-        for j, (i, _b) in enumerate(segments):
-            png = md.parent / "png" / f"{md.stem}.{j:03d}.png"
+        if static:
+            # слайд статичен: один кадр на все фрагменты озвучки
+            png = fragment_dir(md) / "png" / f"{md.stem}.png"
             png.parent.mkdir(parents=True, exist_ok=True)
-            wav = work / f"seg{j:03d}.wav"
-            part = work / f"seg{j:03d}.mp4"
-            render_segment(blocks, i, md, args.lang, png, wav, part, duration(wav))
-            parts.append(part)
+            html_file = png.with_suffix(".html")
+            html_file.write_text(build_html(blocks, None, md, args.lang),
+                                 encoding="utf-8")
+            render_png(html_file, png)
+            for j, _seg in enumerate(segments):
+                wav = work / f"seg{j:03d}.wav"
+                part = work / f"seg{j:03d}.mp4"
+                still_video(png, wav, part, duration(wav))
+                parts.append(part)
+        else:
+            for j, (i, _text) in enumerate(segments):
+                png = fragment_dir(md) / "png" / f"{md.stem}.{j:03d}.png"
+                png.parent.mkdir(parents=True, exist_ok=True)
+                wav = work / f"seg{j:03d}.wav"
+                part = work / f"seg{j:03d}.mp4"
+                render_segment(blocks, i, md, args.lang, png, wav, part,
+                               duration(wav))
+                parts.append(part)
 
         # 4) финальная склейка
         out.parent.mkdir(parents=True, exist_ok=True)

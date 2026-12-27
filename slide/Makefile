@@ -9,7 +9,7 @@
 # <фрагмент>/png и <фрагмент>/video (напр. slide/0_Введение/png,
 # slide/0_Введение/video), а не рядом с каждым .md-файлом слайда.
 #
-# Требуется: python3, ffmpeg/ffprobe, TTS (piper или espeak-ng),
+# Требуется: python3, ffmpeg/ffprobe, TTS piper,
 # рендер HTML->PNG (google-chrome/chromium). См. apt.Debian.
 
 GEN   = slide.py

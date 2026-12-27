@@ -7,4 +7,6 @@
 .sync*/
 *.sync-conflict*
 *.pyc
+lib/python*
+lib64
 !.gitignore

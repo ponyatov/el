@@ -2,5 +2,7 @@
 **/video/*.srt
 **/png/*.png
 **/png/*.html
+**/tmp/
 slide.m3u
 slide.xspf
+*.sig

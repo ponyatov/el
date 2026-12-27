@@ -1,0 +1,12 @@
+extensions:  kicad_pro
+desctiption: печатная плата KiCAD
+
+kicad_pro: inherit S-expr
+
+minimal:
+
+(kicad_pcb
+	(version :date<yyyymmdd> =20241229)
+	(generator :string ="pcbnew")
+	(generator_version :string ="9.0")
+)

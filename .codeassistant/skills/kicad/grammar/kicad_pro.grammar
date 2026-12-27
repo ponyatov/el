@@ -1,8 +1,9 @@
 extensions:  kicad_pro
-desctiption: печатная плата KiCAD
+desctiption: проект KiCAD
 
 kicad_pro: inherit json
 format: @/.prettierrc
+
 {
 
     board: {

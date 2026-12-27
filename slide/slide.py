@@ -31,7 +31,8 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 # --- вёрстка (см. slide/README.md) ----------------------------------------- #
-WIDTH, HEIGHT = 1080, 1920          # пиксели, портрет под телефон
+WIDTH, HEIGHT = 1920, 1080          # пиксели, горизонтальная ориентация
+MM_W, MM_H = 114, 64                 # физический размер экрана, мм (Honor STF-L09)
 BG = "#222222"                       # тёмный фон
 MIN_FONT_PX = 52                     # >= 3 мм при 1080 px / 64 мм
 
@@ -48,18 +49,29 @@ TEMPLATE = """<!doctype html>
 <html lang="__LANG__">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=__W__, initial-scale=1">
 <style>
-  html, body { margin:0; padding:0; background:__BG__; color:#e8e8e8; }
+  /* экран телефона Honor STF-L09: __W__×__H__ px = __MW__×__MH__ мм (горизонт.) */
+  @page { size: __MW__mm __MH__mm; margin: 0; }
+  html, body { margin:0; padding:0; background:__BG__; overflow:hidden; }
+  /* слайд фиксирован __W__×__H__ px и масштабируется под экран скриптом */
+  #stage {
+    position:absolute; top:0; left:0; transform-origin:top left;
+    width:__W__px; height:__H__px;
+  }
   .slide {
     width:__W__px; height:__H__px; box-sizing:border-box;
     padding:96px 72px; display:flex; flex-direction:column;
     gap:32px; justify-content:center;
+    background:__BG__; color:#e8e8e8;
     font-family:'DejaVu Sans','Liberation Sans',sans-serif;
   }
   .blk { opacity:.30; }
   .blk.static { opacity:1; }
   .blk.active { opacity:1; }
   .blk.active * { color:#ffcc66; }
+  a { color:#7fd4ff; text-decoration:none; }
+  a:hover { text-decoration:underline; }
   h1 { font-size:104px; line-height:1.1; margin:0; }
   h2 { font-size:76px;  line-height:1.15; margin:0; }
   h3 { font-size:60px;  line-height:1.2;  margin:0; }
@@ -71,23 +83,39 @@ TEMPLATE = """<!doctype html>
 </style>
 </head>
 <body>
+<div id="stage">
 <div class="slide">
 __BODY__
 </div>
+</div>
+<script>
+  (function () {
+    var W = __W__, H = __H__, stage = document.getElementById('stage');
+    function fit() {
+      var s = Math.min(window.innerWidth / W, window.innerHeight / H);
+      stage.style.transform = 'scale(' + s + ')';
+      stage.style.left = Math.max(0, (window.innerWidth - W * s) / 2) + 'px';
+      stage.style.top = Math.max(0, (window.innerHeight - H * s) / 2) + 'px';
+    }
+    window.addEventListener('resize', fit);
+    fit();
+  })();
+</script>
 </body>
 </html>
 """
 
 
 class Block:
-    """Один логический блок слайда: элемент вёрстки + текст для озвучки."""
+    """Один логический блок слайда: вёрстка + текст для озвучки."""
 
-    __slots__ = ("kind", "text", "src")
+    __slots__ = ("kind", "text", "src", "raw")
 
-    def __init__(self, kind, text, src=None):
+    def __init__(self, kind, text, src=None, raw=None):
         self.kind = kind            # h1..h6 | li | p | img
         self.text = text            # очищенный текст (для TTS и субтитров)
         self.src = src              # путь картинки для kind == "img"
+        self.raw = text if raw is None else raw  # исходный inline-markdown
 
 
 # --- разбор Markdown ------------------------------------------------------- #
@@ -117,7 +145,7 @@ def parse_md(text):
         if para:
             joined = " ".join(para).strip()
             if joined:
-                blocks.append(Block("p", clean(joined)))
+                blocks.append(Block("p", clean(joined), raw=joined))
             para.clear()
 
     for raw in text.splitlines():
@@ -130,19 +158,21 @@ def parse_md(text):
         m = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if m:
             flush()
-            blocks.append(Block(f"h{len(m.group(1))}", clean(m.group(2))))
+            blocks.append(Block(f"h{len(m.group(1))}", clean(m.group(2)),
+                                raw=m.group(2)))
             continue
 
         m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
         if m:
             flush()
-            blocks.append(Block("img", clean(m.group(1)), src=m.group(2)))
+            blocks.append(Block("img", clean(m.group(1)), src=m.group(2),
+                                raw=m.group(1)))
             continue
 
         m = re.match(r"^(?:[-*+]|\d+[.)])\s+(.*)$", stripped)
         if m:
             flush()
-            blocks.append(Block("li", clean(m.group(1))))
+            blocks.append(Block("li", clean(m.group(1)), raw=m.group(1)))
             continue
 
         para.append(stripped)
@@ -161,6 +191,37 @@ def resolve_src(src, md):
     return path.as_uri()
 
 
+def inline_html(s):
+    """Inline-markdown -> HTML; URL, e-mail и ссылки становятся кликабельными."""
+    pattern = re.compile(
+        r"\[([^\]]*)\]\(([^)]+)\)"          # 1 метка, 2 адрес
+        r"|\[\[([^\]|]+)\|([^\]]+)\]\]"     # 3 цель, 4 метка
+        r"|\[\[([^\]]+)\]\]"                # 5 цель
+        r"|(https?://[^\s<>()\[\]]+)"       # 6 url
+        r"|([\w.+-]+@[\w-]+\.[\w.-]+)")     # 7 e-mail
+    out, pos = [], 0
+    for m in pattern.finditer(s):
+        out.append(html.escape(s[pos:m.start()]))
+        if m.group(1) is not None:
+            out.append(f'<a href="{html.escape(m.group(2), quote=True)}">'
+                       f'{html.escape(m.group(1))}</a>')
+        elif m.group(4) is not None:
+            out.append(html.escape(m.group(4)))          # [[цель|метка]]
+        elif m.group(5) is not None:
+            out.append(html.escape(m.group(5)))          # [[цель]]
+        elif m.group(6) is not None:
+            u = m.group(6)
+            out.append(f'<a href="{html.escape(u, quote=True)}">'
+                       f'{html.escape(u)}</a>')
+        else:
+            e = m.group(7)
+            out.append(f'<a href="mailto:{html.escape(e, quote=True)}">'
+                       f'{html.escape(e)}</a>')
+        pos = m.end()
+    out.append(html.escape(s[pos:]))
+    return "".join(out)
+
+
 def build_html(blocks, active, md, lang):
     """Собирает HTML слайда; блок `active` подсвечен, остальные приглушены."""
     items = []
@@ -175,7 +236,7 @@ def build_html(blocks, active, md, lang):
                      f'alt="{html.escape(b.text)}">')
         else:
             tag = b.kind if re.fullmatch(r"h[1-6]", b.kind) else "p"
-            inner = f"<{tag}>{html.escape(b.text)}</{tag}>"
+            inner = f"<{tag}>{inline_html(b.raw)}</{tag}>"
         items.append(f'<div class="{cls}">{inner}</div>')
 
     return (TEMPLATE
@@ -183,6 +244,8 @@ def build_html(blocks, active, md, lang):
             .replace("__BG__", BG)
             .replace("__W__", str(WIDTH))
             .replace("__H__", str(HEIGHT))
+            .replace("__MW__", str(MM_W))
+            .replace("__MH__", str(MM_H))
             .replace("__BODY__", "\n".join(items)))
 
 

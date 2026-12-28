@@ -2,7 +2,7 @@
     // files
     "files.exclude": {
         "doc/html": true, "**/node_modules": true,
-        "**/__pycache__": true,
+        "**/__pycache__": true, "lib64": true, "lib/python*": true, "include": true,
         ".stfolder": true
     },
     "files.watcherExclude": {

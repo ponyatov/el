@@ -1,4 +1,5 @@
-#!/usr/bin/env python3
+#!../bin/python3
+#
 # Генератор видеослайдов из Markdown (см. slide/README.md).
 #
 # Конвейер:
@@ -15,6 +16,13 @@
 #   Строка `---` отделяет слайд от озвучки: слайд показывается статично,
 #   озвучка идёт звуковой дорожкой. Без `---` весь файл — слайд, а его блоки
 #   озвучиваются по очереди с подсветкой активного блока.
+#
+# Ссылки на фрагменты `n|`:
+#   строка вида `n| <содержимое>` связывает блок слайда и абзац озвучки: пока
+#   звучит абзац с номером `n`, подсвечивается блок слайда с тем же номером.
+#   Маркер `n|` снимается до разбора Markdown. Так как вставка маркера в
+#   начало строки сдвигала весь блок вправо, у следующих строк того же блока
+#   срезается столько же ведущих пробелов, сколько занял маркер.
 #
 # Требуется:
 #   - python3
@@ -151,14 +159,15 @@ __BODY__
 class Block:
     """Один логический блок слайда: вёрстка + текст для озвучки."""
 
-    __slots__ = ("kind", "text", "src", "raw", "level")
+    __slots__ = ("kind", "text", "src", "raw", "level", "frag")
 
-    def __init__(self, kind, text, src=None, raw=None, level=0):
+    def __init__(self, kind, text, src=None, raw=None, level=0, frag=None):
         self.kind = kind            # h1..h6 | li | p | img
         self.text = text            # очищенный текст (для TTS и субтитров)
         self.src = src              # путь картинки для kind == "img"
         self.raw = text if raw is None else raw  # исходный inline-markdown
         self.level = level          # уровень вложенности списка (0 — верхний)
+        self.frag = frag            # номер фрагмента `n|` или None
 
 
 # --- разбор Markdown ------------------------------------------------------- #
@@ -179,24 +188,64 @@ def clean(text):
     return text.strip()
 
 
+# --- ссылки на фрагменты `n|` ---------------------------------------------- #
+
+FRAG_RE = re.compile(r"^(\d+)\| ?")     # маркер `n|` + необязательный пробел
+
+
+def iter_frag_lines(text):
+    """Разбивает текст на `(номер фрагмента | None, содержимое строки)`.
+
+    Строка `n| <содержимое>` задаёт номер фрагмента озвучки и снимает маркер.
+    Вставка маркера сдвигала весь блок Markdown вправо, поэтому у следующих
+    строк того же блока (до пустой строки) срезается столько же ведущих
+    пробелов, сколько занял маркер.
+    """
+    shift = 0
+    for raw in text.splitlines():
+        m = FRAG_RE.match(raw)
+        if m:
+            content = raw[m.end():]
+            shift = m.end() if content.strip() else 0
+            yield int(m.group(1)), content
+            continue
+        if not raw.strip():             # пустая строка закрывает блок
+            shift = 0
+            yield None, raw
+            continue
+        if shift:                       # компенсация сдвига от вставки маркера
+            lead = len(raw) - len(raw.lstrip(" "))
+            yield None, raw[min(shift, lead):]
+        else:
+            yield None, raw
+
+
 def parse_md(text):
     """Markdown -> список Block (заголовки, пункты, абзацы, картинки).
+
+    Ссылки на фрагменты `n|` (см. `iter_frag_lines`) сохраняются в
+    `Block.frag` и используются для подсветки блока во время звучания
+    соответствующего абзаца озвучки.
 
     Отступ пункта списка задаёт уровень вложенности: `    - child` внутри
     `- parent` рендерится вложенным пунктом (см. `Block.level`).
     """
     blocks = []
     para = []
+    para_frag = None
     indents = []                    # стек ширин отступов открытых уровней
 
     def flush():
+        nonlocal para_frag
         if para:
             joined = " ".join(para).strip()
             if joined:
-                blocks.append(Block("p", clean(joined), raw=joined))
+                blocks.append(Block("p", clean(joined), raw=joined,
+                                    frag=para_frag))
             para.clear()
+        para_frag = None
 
-    for raw in text.splitlines():
+    for frag, raw in iter_frag_lines(text):
         line = raw.rstrip()
         stripped = line.strip()
         if not stripped or stripped.startswith("<!--"):
@@ -209,7 +258,7 @@ def parse_md(text):
             flush()
             indents.clear()
             blocks.append(Block(f"h{len(m.group(1))}", clean(m.group(2)),
-                                raw=m.group(2)))
+                                raw=m.group(2), frag=frag))
             continue
 
         m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
@@ -217,7 +266,7 @@ def parse_md(text):
             flush()
             indents.clear()
             blocks.append(Block("img", clean(m.group(1)), src=m.group(2),
-                                raw=m.group(1)))
+                                raw=m.group(1), frag=frag))
             continue
 
         m = re.match(r"^(?:[-*+]|\d+[.)])\s+(.*)$", stripped)
@@ -229,10 +278,12 @@ def parse_md(text):
             if not indents or indent > indents[-1]:   # открываем новый
                 indents.append(indent)
             blocks.append(Block("li", clean(m.group(1)), raw=m.group(1),
-                                level=len(indents) - 1))
+                                level=len(indents) - 1, frag=frag))
             continue
 
         indents.clear()             # обычный абзац прерывает список
+        if not para:
+            para_frag = frag
         para.append(stripped)
 
     flush()
@@ -259,19 +310,34 @@ def split_source(text):
 
 
 def parse_narration(text):
-    """Часть озвучки -> список речевых фрагментов (абзацы по пустым строкам)."""
+    """Часть озвучки -> список `(фрагмент | None, текст)`.
+
+    Абзацы (по пустым строкам) — отдельные речевые фрагменты. Ведущая ссылка
+    `n|` задаёт номер фрагмента слайда, подсвечиваемого во время звучания
+    этого абзаца; без ссылки подсветки нет. Ведущий маркер списка (`- `) в
+    текст озвучки не попадает.
+    """
     frags, para = [], []
-    for line in text.splitlines():
+    para_frag = None
+    for frag, line in iter_frag_lines(text):
         stripped = line.strip()
         if not stripped or stripped.startswith("<!--"):
             if para:
-                frags.append(clean(" ".join(para)))
+                frags.append((para_frag, narration_text(para)))
                 para.clear()
+                para_frag = None
         else:
+            if not para:
+                para_frag = frag
             para.append(stripped)
     if para:
-        frags.append(clean(" ".join(para)))
-    return [f for f in frags if f]
+        frags.append((para_frag, narration_text(para)))
+    return [(f, t) for f, t in frags if t]
+
+
+def narration_text(para):
+    """Текст абзаца озвучки: без Markdown и без ведущего маркера списка."""
+    return re.sub(r"^[-*+]\s+", "", clean(" ".join(para)))
 
 
 # --- вёрстка HTML и рендер PNG -------------------------------------------- #
@@ -362,13 +428,17 @@ def inline_html(s):
 
 
 def build_html(blocks, active, md, lang):
-    """Собирает HTML слайда; блок `active` подсвечен, остальные приглушены."""
+    """Собирает HTML слайда.
+
+    Подсвечивается блок со ссылкой `frag == active`; блоки без ссылки и
+    остальные приглушаются. При `active is None` виден весь слайд.
+    """
     items = []
-    for i, b in enumerate(blocks):
+    for b in blocks:
         cls = "blk"
-        if active is None or not b.text:
-            cls += " static"                 # превью / без озвучки — всегда виден
-        elif i == active:
+        if not b.text or active is None or b.frag is None:
+            cls += " static"                 # превью / без ссылки — всегда виден
+        elif b.frag == active:
             cls += " active"
         if b.kind == "img":
             inner = (f'<img src="{resolve_src(b.src, md)}" '
@@ -623,7 +693,8 @@ def process_slide(md, lang, tmp, tts, name):
     показа, субтитры `(start, stop, text)` в локальном времени слайда и его
     суммарную длительность (с).
 
-    - есть `---`: слайд статичен, озвучка = абзацы после `---`;
+    - есть `---`: озвучка = абзацы после `---`; абзац со ссылкой `n|`
+      подсвечивает блок слайда с тем же номером, без ссылок слайд статичен;
     - нет  `---`: блоки слайда озвучиваются по очереди с подсветкой.
 
     Промежуточные файлы (`tmp/*.wav`, `tmp/*.mp4`) и кадры (`png/*.png`)
@@ -636,13 +707,17 @@ def process_slide(md, lang, tmp, tts, name):
         return [], [], 0.0
 
     if narr_text is not None:
-        segs = [(None, t) for t in parse_narration(narr_text)]
-        static = True
+        segs = parse_narration(narr_text)          # [(фрагмент|None, текст)]
     else:
         segs = [(i, b.text) for i, b in enumerate(blocks) if b.text]
-        static = False
+        for i, b in enumerate(blocks):             # блок = фрагмент по порядку
+            if b.frag is None:
+                b.frag = i
     if not segs:
         return [], [], 0.0
+
+    # слайд статичен, если ни один абзац озвучки не ссылается на блок
+    static = all(frag is None for frag, _ in segs)
 
     pngdir = fragment_dir(md) / "png"
     pngdir.mkdir(parents=True, exist_ok=True)
@@ -653,12 +728,13 @@ def process_slide(md, lang, tmp, tts, name):
     # статичный слайд рендерится один раз и переиспользуется всеми фрагментами
     static_html = build_html(blocks, None, md, lang) if static else None
 
-    for j, (i, text) in enumerate(segs):
+    for j, (frag, text) in enumerate(segs):
         wav = tmp / f"{name}.{j:03d}.wav"
         part = tmp / f"{name}.{j:03d}.mp4"
         png = (pngdir / f"{name}.png" if static
                else pngdir / f"{name}.{j:03d}.png")
-        html_doc = static_html if static else build_html(blocks, i, md, lang)
+        html_doc = (static_html if static
+                    else build_html(blocks, frag, md, lang))
 
         # озвучка: пропускаем TTS, если текст и голос не изменились
         wkey = signature(text, tts.key)

@@ -15,3 +15,13 @@
 сигналов) и 
 4. разработка ПО (программы для desktop и embedded Linux, кросс-платформенная
 разработка на C/C++, свой язык программирования с командной строкой).
+
+Контакты для связи и ресурсы курса:
+
+- email: dponyatov@gmail.com
+- vk:
+    - https://vk.ru/dponyatov
+    - https://vk.ru/bugsweat
+    - https://vk.ru/ssau_kontur
+- rutube: https://rutube.ru/channel/39176426
+- github: https://github.com/ponyatov/el/tree/dponyatov

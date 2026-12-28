@@ -35,6 +35,8 @@
 # Примеры:
 #   slide/slide.py slide/0_Введение/1_Темы/1_Схемотехника.md -o /tmp/1.mp4
 #   slide/slide.py --section slide/0_Введение    # -> 0_Введение/video/0_Введение.mp4
+#   slide/slide.py --section 0_Введение --subsection 1_Темы
+#                                                # -> 0_Введение/1_Темы/video/1_Темы.mp4
 #   slide/slide.py slide.md --lang en --keep
 #   PIPER_RU_MODEL=/opt/piper/ru_RU-dmitri-medium.onnx slide/slide.py slide.md
 
@@ -829,6 +831,9 @@ def main():
     ap.add_argument("--section", metavar="DIR",
                     help="собрать единое видео секции <DIR>/video/<имя>.mp4 "
                          "из фрагментов <DIR>/0_..., <DIR>/1_...")
+    ap.add_argument("--subsection", metavar="SUB",
+                    help="подкаталог внутри --section: собирается единое видео "
+                         "<DIR>/<SUB>/video/<SUB>.mp4 из слайдов <DIR>/<SUB>")
     ap.add_argument("--subs", action="store_true",
                     help="вжигать субтитры (текст озвучки) в кадр; по умолчанию "
                          "текст озвучки идёт только звуковой дорожкой")
@@ -849,8 +854,13 @@ def main():
         return
 
     # режим секции: единое видео <секция>/video/<секция>.mp4
+    if args.subsection and not args.section:
+        ap.error("--subsection задаётся вместе с --section")
     if args.section:
-        build_section(args.section, args.lang)
+        section = Path(args.section)
+        if args.subsection:
+            section = section / args.subsection
+        build_section(section, args.lang)
         return
 
     if not args.input:

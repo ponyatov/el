@@ -2,14 +2,14 @@
 // (c) Dmitry Ponyatov <dponyatov@gmail.com> 2026 MIT
 
 const vscode = require('vscode');
-const { VedEditor } = require('./editor');
+const { VedSplit } = require('./split');
 
 /**
  * @param {vscode.ExtensionContext} context
  */
 function activate(context) {
-    const editor = new VedEditor(context);
-    context.subscriptions.push(editor);
+    const split = new VedSplit(context);
+    context.subscriptions.push(split);
 
     context.subscriptions.push(
         vscode.commands.registerCommand('ved.hello', () => {
@@ -18,7 +18,7 @@ function activate(context) {
     );
 
     const openVed = (doc) => {
-        if (doc && doc.languageId === 'ved') editor.open(doc);
+        if (doc && doc.languageId === 'ved') split.open(doc);
     };
 
     context.subscriptions.push(

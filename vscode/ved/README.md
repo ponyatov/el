@@ -13,10 +13,12 @@
 - [`package.json`](package.json) — манифест расширения (точка входа, команды, языки)
 - [`logo.png`](logo.png) — иконка расширения (256×256 RGBA)
 - [`extension.js`](extension.js) — код расширения (`activate` / `deactivate`)
-- [`editor.js`](editor.js) — текстовый редактор: split-редактор (`VedEditor`),
-  управление панелями предпросмотра и синхронизация с документом
+- [`editor.js`](editor.js) — текстовая сторона (`VedEditor`): документ `ved`,
+  заголовок вкладки и настройки редактора
 - [`render.js`](render.js) — окно рендера: генерация HTML/SVG-канваса
   (`renderHtml`), сетка, зум и отрисовка фигур формата `ved`
+- [`split.js`](split.js) — синхронизация редактора и рендера (`VedSplit`):
+  панель предпросмотра, события документа/настроек, протокол сообщений
 - [`syntax/ved.language-configuration.json`](syntax/ved.language-configuration.json) — конфигурация языка `ved` (скобки, комментарии)
 - [`syntax/ved.tmLanguage.json`](syntax/ved.tmLanguage.json) — TextMate-грамматика (`source.ved`)
 - [`.vscodeignore`](.vscodeignore) — исключения при упаковке

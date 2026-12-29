@@ -1,29 +1,48 @@
 // синхронизация текстового редактора (editor.js) и окна рендера (render.js):
 // панель предпросмотра открывается рядом с редактором и обновляется по событиям
-// документа и настроек VSCode — без перезагрузки webview
+// документа и настроек VSCode — без перезагрузки webview. Граф зависимостей
+// между .ved-файлами (sync.js) определяет, какие рендеры затронуты изменением
+// файла или связей между ними, и перерисовывает их актуальными данными
 // (c) Dmitry Ponyatov <dponyatov@gmail.com> 2026 MIT
 
+const fs = require('fs');
 const vscode = require('vscode');
 const { VedEditor } = require('./editor');
 const { renderHtml } = require('./render');
+const { VedSync } = require('./sync');
 
 /**
  * Протокол сообщений редактор ↔ рендер (editor.js → split.js → render.js).
  * Значения совпадают с типами, обрабатываемыми в webview (render.js).
  */
 const MSG = {
-    /** новый текст документа: { type: 'ved.update', text } */
+    /** новый текст документа и (опц.) библиотека: { type: 'ved.update', text, library? } */
     update: 'ved.update',
     /** смена режима сетки: { type: 'ved.config', mode } */
     config: 'ved.config',
     /** запрос фокуса панели при наведении курсора: { type: 'ved.focus' } */
-    focus: 'ved.focus'
+    focus: 'ved.focus',
+    /** возврат фокуса в редактор при уходе курсора из рендера: { type: 'ved.blur' } */
+    blur: 'ved.blur'
+};
+
+/**
+ * Колонки split-редактора: текстовая сторона слева (ViewColumn.One), панель
+ * рендера справа (ViewColumn.Two). Фиксированные колонки группируют вкладки:
+ * все .ved-редакторы собираются в левом наборе, все рендеры — в правом,
+ * независимо от того, какая группа активна в момент открытия.
+ */
+const COL = {
+    editor: vscode.ViewColumn.One,
+    render: vscode.ViewColumn.Two
 };
 
 /**
  * Слой синхронизации: связывает текстовый документ (editor.js) с панелью
  * рендера (render.js). Держит панели предпросмотра, подписан на события
- * документа/настроек и пересылает изменения в webview через postMessage.
+ * документа/настроек/файлов и пересылает изменения в webview через postMessage.
+ * Граф зависимостей (sync.js) определяет, какие панели затронуты изменением
+ * .ved-файла или связей между файлами.
  */
 class VedSplit {
     /** @param {vscode.ExtensionContext} context */
@@ -36,6 +55,12 @@ class VedSplit {
         this.disposed = false;
         /** последний текст каждого документа (для перерисовки) */
         this.texts = new Map();
+        /** ключ панели -> абсолютный путь документа */
+        this.fsPaths = new Map();
+        /** ключ панели -> JSON библиотеки (дедупликация сообщений) */
+        this.libs = new Map();
+        /** граф зависимостей .ved-файлов: библиотека + затронутые рендеры */
+        this.sync = new VedSync();
         this.subscriptions = [];
         this.subscriptions.push(
             vscode.workspace.onDidChangeTextDocument((e) =>
@@ -46,6 +71,15 @@ class VedSplit {
                 if (e.affectsConfiguration('ved.grid.mode')) this.redraw();
             })
         );
+        // наблюдение за .ved-файлами на диске: изменение файла библиотеки
+        // (в т.ч. не открытого в редакторе) перерисовывает зависящие рендеры
+        const watcher = vscode.workspace.createFileSystemWatcher('**/*.ved');
+        this.subscriptions.push(
+            watcher,
+            watcher.onDidChange((uri) => this.onFile(uri)),
+            watcher.onDidCreate((uri) => this.onFile(uri)),
+            watcher.onDidDelete((uri) => this.onDelete(uri))
+        );
     }
 
     /** открыть split-редактор: текст слева + панель рендера справа */
@@ -54,14 +88,21 @@ class VedSplit {
         const key = editor.key;
         const existing = this.panels.get(key);
         if (existing) {
-            existing.reveal(undefined, true);
+            // одинаковые рендеры сливаются в одну вкладку: панель документа
+            // переиспользуется, повторное открытие лишь раскрывает её
+            existing.reveal(COL.render, true);
             return existing;
         }
+        // текстовая сторона — всегда в левой колонке (набор вкладок редакторов):
+        // редактор, оказавшийся в другой колонке (напр. в правой с рендерами),
+        // переносится в левую — так все .ved-редакторы группируются вместе
+        const column = editor.column();
+        if (column !== null && column !== COL.editor) editor.show(COL.editor);
 
         const panel = vscode.window.createWebviewPanel(
             'ved.preview',
             editor.title,
-            { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+            { viewColumn: COL.render, preserveFocus: true },
             {
                 enableScripts: true,
                 retainContextWhenHidden: true
@@ -69,18 +110,36 @@ class VedSplit {
         );
         const text = editor.text();
         this.texts.set(key, text);
-        panel.webview.html = renderHtml(text, VedEditor.gridMode());
+        this.fsPaths.set(key, editor.fsPath);
+        this.sync.setFile(editor.fsPath, text);
+        const lib = this.sync.library(editor.fsPath);
+        this.libs.set(key, JSON.stringify(lib));
+        panel.webview.html = renderHtml(text, VedEditor.gridMode(), lib);
         // фокус панели рендера при наведении курсора (сообщение из render.js):
-        // перекрестье и хоткеи работают только при активном фокусе webview
+        // перекрестье и хоткеи работают только при активном фокусе webview.
+        // Колонка панели задаётся явно (panel.viewColumn): reveal(undefined, ...)
+        // мог перетащить панель в группу редактора и при закрытии утащить её.
+        // При уходе курсора из рендера (ved.blur) фокус возвращается в редактор.
         panel.webview.onDidReceiveMessage((msg) => {
-            if (msg && msg.type === MSG.focus) panel.reveal(undefined, false);
+            if (!msg) return;
+            if (msg.type === MSG.focus) {
+                panel.reveal(COL.render, false);
+            } else if (msg.type === MSG.blur) {
+                editor.focus(COL.editor);
+            }
         }, null, this.subscriptions);
         panel.onDidDispose(() => this.onDispose(key));
         this.panels.set(key, panel);
         return panel;
     }
 
-    /** вкладку рендера нельзя закрыть отдельно от редактора — восстановить */
+    /**
+     * вкладку рендера нельзя закрыть отдельно от редактора — восстановить.
+     * Восстановление отложено (setTimeout): пересоздание панели прямо в
+     * обработчике onDidDispose схлопывает группу редактора (закрытие панели
+     * закрывало и окно редактора). Ждём завершения закрытия группы, затем
+     * пересоздаём панель, только если документ ещё открыт.
+     */
     onDispose(key) {
         this.panels.delete(key);
         if (this.disposed) return;
@@ -88,21 +147,74 @@ class VedSplit {
             this.intentional.delete(key);
             return;
         }
-        const doc = VedEditor.find(key);
-        if (doc) this.open(doc);
+        setTimeout(() => {
+            if (this.disposed || this.panels.has(key)) return;
+            const doc = VedEditor.find(key);
+            if (doc) this.open(doc);
+        }, 0);
     }
 
-    /** синхронизация текста: документ → панель рендера (без перезагрузки webview) */
+    /**
+     * синхронизация текста: документ → панель рендера (без перезагрузки webview).
+     * Изменение документа может затронуть и другие открытые .ved (кросс-файловые
+     * ссылки), поэтому перерисовываются все затронутые рендеры.
+     */
     update(document) {
         if (!VedEditor.isVed(document)) return;
         const key = document.uri.toString();
-        const panel = this.panels.get(key);
-        if (!panel) return;
+        if (!this.panels.has(key)) return;
+        const fsPath = document.uri.fsPath;
         const text = document.getText();
         this.texts.set(key, text);
-        // postMessage вместо panel.webview.html: не перезагружаем webview,
-        // поэтому фокус не перескакивает из редактора в окно рендера
-        panel.webview.postMessage({ type: MSG.update, text: text });
+        this.sync.setFile(fsPath, text);
+        this.redrawAffected(this.sync.affected(fsPath));
+    }
+
+    /** перерисовать все открытые рендеры, затронутые изменением (по графу) */
+    redrawAffected(affected) {
+        for (const [key, panel] of this.panels) {
+            const fsPath = this.fsPaths.get(key);
+            if (!fsPath || !affected.has(fsPath)) continue;
+            const doc = VedEditor.find(key);
+            if (!doc) continue;
+            const text = doc.getText();
+            this.texts.set(key, text);
+            this.sync.setFile(fsPath, text);
+            const lib = this.sync.library(fsPath);
+            const json = JSON.stringify(lib);
+            const changed = this.libs.get(key) !== json;
+            this.libs.set(key, json);
+            // postMessage вместо panel.webview.html: не перезагружаем webview,
+            // поэтому фокус не перескакивает из редактора в окно рендера.
+            // Библиотека шлётся только при изменении (дедупликация)
+            const msg = { type: MSG.update, text: text };
+            if (changed) msg.library = lib;
+            panel.webview.postMessage(msg);
+        }
+    }
+
+    /** файл .ved изменён/создан на диске: обновить граф и затронутые рендеры */
+    onFile(uri) {
+        const fsPath = uri.fsPath;
+        const doc = vscode.workspace.textDocuments.find(
+            (d) => d.uri.fsPath === fsPath && VedEditor.isVed(d)
+        );
+        let text;
+        if (doc) text = doc.getText();
+        else {
+            try { text = fs.readFileSync(fsPath, 'utf8'); }
+            catch (e) { return; }
+        }
+        this.sync.setFile(fsPath, text);
+        this.redrawAffected(this.sync.affected(fsPath));
+    }
+
+    /** файл .ved удалён: затронутые рендеры считаем ДО удаления из графа */
+    onDelete(uri) {
+        const fsPath = uri.fsPath;
+        const affected = this.sync.affected(fsPath);
+        this.sync.removeFile(fsPath);
+        this.redrawAffected(affected);
     }
 
     /** закрыть панель при закрытии документа (панель следует за редактором) */
@@ -113,8 +225,12 @@ class VedSplit {
             this.intentional.add(key);
             this.panels.delete(key);
             this.texts.delete(key);
+            this.fsPaths.delete(key);
+            this.libs.delete(key);
             panel.dispose();
         }
+        // документ закрыт — вернуть файл к версии на диске
+        this.sync.removeFile(document.uri.fsPath);
     }
 
     /** синхронизация настроек: разослать режим сетки во все панели рендера */

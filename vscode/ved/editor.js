@@ -21,10 +21,56 @@ class VedEditor {
     /** заголовок вкладки панели рендера */
     get title() { return path.basename(this.document.uri.fsPath); }
 
+    /** абсолютный путь документа в файловой системе */
+    get fsPath() { return this.document.uri.fsPath; }
+
     get languageId() { return this.document.languageId; }
 
     /** текущий текст документа */
     text() { return this.document.getText(); }
+
+    /**
+     * текущая колонка видимого редактора этого документа (или null, если
+     * документ открыт только в фоне). Нужна, чтобы решить, переносить ли
+     * редактор в левый набор вкладок.
+     */
+    column() {
+        const ed = vscode.window.visibleTextEditors.find(
+            (e) => e.document.uri.toString() === this.document.uri.toString()
+        );
+        return ed ? ed.viewColumn : null;
+    }
+
+    /**
+     * показать документ в заданной колонке (левый набор вкладок редакторов).
+     * Все .ved-редакторы группируются в одной колонке; повторное открытие
+     * того же документа лишь фокусирует существующую вкладку, а не создаёт
+     * дубликат (preview:false — вкладка постоянная).
+     */
+    show(viewColumn) {
+        return vscode.window.showTextDocument(this.document, {
+            viewColumn: viewColumn,
+            preserveFocus: true,
+            preview: false
+        });
+    }
+
+    /**
+     * вернуть фокус ввода в текстовый редактор документа. Вызывается, когда
+     * системный курсор мыши возвращается из окна рендера в область редактора:
+     * панель рендера при наведении курсора забирает фокус (ved.focus), и без
+     * этого набор текста продолжал бы уходить в webview.
+     * viewColumn — колонка редакторов (текст слева): без неё showTextDocument
+     * раскрыл бы вкладку в активной колонке, т.е. мог утащить редактор в
+     * правый набор вкладок с рендерами.
+     */
+    focus(viewColumn) {
+        return vscode.window.showTextDocument(this.document, {
+            viewColumn: viewColumn,
+            preserveFocus: false,
+            preview: false
+        });
+    }
 
     /** режим сетки по умолчанию: schematic | drawing */
     static gridMode() {

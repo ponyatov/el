@@ -38,8 +38,8 @@ function renderHtml(text, gridMode, library) {
     <defs>
         <pattern id="dots" width="2.54" height="2.54" patternUnits="userSpaceOnUse">
             <path d="M0 0h0" fill="none"
-                  stroke="var(--vscode-editor-foreground)" stroke-width="2"
-                  stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+                  stroke="var(--vscode-editor-foreground)" stroke-width="1"
+                  opacity="0.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
         </pattern>
         <pattern id="mm1" width="1" height="1" patternUnits="userSpaceOnUse">
             <path d="M1 0H0V1" fill="none"
@@ -94,7 +94,7 @@ function renderHtml(text, gridMode, library) {
     })();
     const ZOOM1 = MM_PX;    // масштаб 1:1 — 1 mm сетки занимает ровно 1 mm на экране
     let SRC = ${src};       // исходный текст документа ved
-    const LIB = ${lib};     // исходники .ved-библиотеки (кросс-файловые ссылки)
+    let LIB = ${lib};       // исходники .ved-библиотеки (кросс-файловые ссылки)
     let mode = ${mode};
     let scale = 4;          // пикселей на миллиметр (зум)
     let vx = -20, vy = -20; // левый верхний угол viewBox, мм
@@ -203,6 +203,12 @@ function renderHtml(text, gridMode, library) {
         // в webview нельзя надёжно захватить из iframe одним window.focus()
         if (vscodeApi) vscodeApi.postMessage({ type: 'ved.focus' });
     });
+    // возврат фокуса в текстовый редактор при уходе курсора из окна рендера:
+    // панель забрала фокус при наведении, поэтому при возврате мыши в область
+    // редактора фокус нужно вернуть туда — иначе набор текста уходит в webview
+    document.addEventListener('mouseleave', function () {
+        if (vscodeApi) vscodeApi.postMessage({ type: 'ved.blur' });
+    });
     // отслеживание фокуса webview: перекрестье видно только при активном фокусе
     window.addEventListener('focus', function () { focused = true; drawCrosshair(); });
     window.addEventListener('blur', function () { focused = false; crosshair.classList.remove('on'); });
@@ -252,13 +258,13 @@ function renderHtml(text, gridMode, library) {
         return null;
     }
 
-    // цвет #RGB / #RGBA: 2 бита на канал (R2G2B2A2)
+    // цвет #RGB / #RGBA: 4 бита на канал (R4G4B4A4)
     function parseColor(s) {
         const m = /^#([0-9a-fA-F]{3,4})$/.exec(s.trim());
         if (!m) return null;
         const h = m[1];
-        const c = (ch) => Math.floor(parseInt(ch, 16) / 4) * 85; // 4bit -> 2bit -> 0..255
-        const a = (h.length === 4) ? Math.floor(parseInt(h[3], 16) / 4) / 3 : 1;
+        const c = (ch) => parseInt(ch, 16) * 17; // 4bit (0..15) -> 0..255
+        const a = (h.length === 4) ? parseInt(h[3], 16) / 15 : 1;
         return { kind: 'color', r: c(h[0]), g: c(h[1]), b: c(h[2]), a: a };
     }
 
@@ -474,7 +480,8 @@ function renderHtml(text, gridMode, library) {
                 // открытие блока: "name : type {" либо "name {"
                 const bm = /^([A-Za-z_]\\w*)\\s*(?::\\s*([A-Za-z_]\\w*))?\\s*\\{\\s*$/.exec(ln);
                 if (bm) {
-                    if (!blocks[bm[1]]) blocks[bm[1]] = [];
+                    // новое определение блока перекрывает библиотечное
+                    blocks[bm[1]] = [];
                     stack.push(bm[1]);
                     continue;
                 }
@@ -502,7 +509,8 @@ function renderHtml(text, gridMode, library) {
                     if (name) env[name] = value;
                 }
             } catch (err) {
-                console.warn('ved: ' + ln + ' — ' + err.message);
+                // для библиотечных файлов ошибки не засоряют консоль
+                if (!lib) console.warn('ved: ' + ln + ' — ' + err.message);
             }
         }
         // образец: геометрия блока (своего или из библиотеки) — только для документа
@@ -516,10 +524,14 @@ function renderHtml(text, gridMode, library) {
 
     // разбор документа с кросс-файловыми ссылками: сначала библиотека
     // (общие слои/блоки из других .ved-файлов), затем сам документ
-    // (его определения перекрывают библиотечные)
+    // (его определения перекрывают библиотечные).
+    // Библиотека разбирается дважды: 1-й проход собирает определения (env:
+    // слои и т.п.), 2-й — строит геометрию блоков уже с полным env
+    // (иначе ссылки на слои из других библиотечных файлов не разрешатся).
     function parseVed(src) {
         const env = {};
         const blocks = {};
+        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true);
         for (const libSrc of LIB) parseSource(libSrc, env, blocks, true);
         return parseSource(src, env, blocks, false);
     }
@@ -625,6 +637,10 @@ function renderHtml(text, gridMode, library) {
         const msg = ev.data || {};
         if (msg.type === 'ved.update') {
             SRC = msg.text;
+            // библиотека пересылается только при изменении графа зависимостей
+            // (sync.js): документ и затронутые им .ved перерисовываются
+            // с актуальными определениями слоёв/блоков
+            if (msg.library) LIB = msg.library;
             shapes = parseVed(SRC);
             renderVed(shapes);
         } else if (msg.type === 'ved.config') {

@@ -2,9 +2,9 @@ description: 'schematic layers set'
 
 wires = layer name:'wire' lw:1px color:#4AF // nets & connections (bright blue on dark bg)
 buses = layer name:'bus'  lw:5px color:#7CF // buses (lighter blue, thicker)
-draw  = layer name:'draw' lw:2px color:#F77 // symbol geometry (soft red)
-pins  = layer name:'pin'  lw:1px color:#9CF // pins geometry (pale blue)
-ports = layer name:'port' lw:5px color:#FC9 // port points (pale red)
+draw  = layer name:'draw' lw:2px color:#75F // symbol geometry (soft red)
+pins  = layer name:'pin'  lw:2px color:#9CF // pins geometry (pale blue)
+ports = layer name:'port' lw:5px color:#F77 // port points (pale red)
 text  = layer name:'text'        color:#EEE // refdes & attributes (light gray)
 
 // отрисовать образец графики, заданный в самом .ved-файле (не встроенный в код)

@@ -17,8 +17,8 @@ line (
 
 circle ( center: point, radius: number )
 
-// R2G2B2A2 low-bit color mode only with alpha transparency
-color_component: '#' [0-9a-fA-F] { scale_2bit(#2) }
+// R4G4B4A4 low-bit color mode with alpha transparency (4bit/component)
+color_component: '#' [0-9a-fA-F]
 R: color_component
 G: color_component
 B: color_component

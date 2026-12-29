@@ -3,8 +3,8 @@
 
 const vscode = require('vscode');
 
-// идентификатор: имя правила, поля или типа
-const WORD = /[A-Za-z_][A-Za-z0-9_]*/;
+// идентификатор: имя правила, поля или типа (допускается `/`, напр. `unit/suffix`)
+const WORD = /[A-Za-z_][A-Za-z0-9_/]*/;
 
 // строка-определение: имя, за которым (через пробелы) идёт один из
 // разделителей `:` `{` `[` `(` — т.е. объявление правила или поля:
@@ -16,7 +16,7 @@ const WORD = /[A-Za-z_][A-Za-z0-9_]*/;
 //
 // Ссылками на такие имена являются имена типов в телах правил и полей,
 // например `scalar : number | string` ссылается на правила `number`, `string`.
-const DEF = /^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*)([:{[(])/;
+const DEF = /^(\s*)([A-Za-z_][A-Za-z0-9_/]*)(\s*)([:{[(])/;
 
 // ключевые слова/константы языка не являются определяемыми именами
 const RESERVED = new Set([
@@ -40,8 +40,35 @@ class GrammarDefinitionProvider {
     static definitions(document) {
         /** @type {Map<string, { indent: number, location: vscode.Location }>} */
         const defs = new Map();
+        let inBlock = false;    // внутри блочного комментария /* ... */
         for (let line = 0; line < document.lineCount; line++) {
-            const text = document.lineAt(line).text;
+            let text = document.lineAt(line).text;
+
+            // продолжение блочного комментария с предыдущей строки
+            if (inBlock) {
+                const end = text.indexOf('*/');
+                if (end < 0) continue;      // строка целиком внутри комментария
+                text = ' '.repeat(end + 2) + text.slice(end + 2);
+                inBlock = false;
+            }
+
+            // строчный комментарий `//` или `#` — отбрасываем хвост строки
+            const cut = text.search(/\/\/|#/);
+            if (cut >= 0) text = text.slice(0, cut);
+
+            // блочный комментарий, начинающийся на этой строке
+            const begin = text.indexOf('/*');
+            if (begin >= 0) {
+                const end = text.indexOf('*/', begin + 2);
+                if (end < 0) {
+                    inBlock = true;
+                    text = text.slice(0, begin);
+                } else {
+                    text = text.slice(0, begin) +
+                        ' '.repeat(end + 2 - begin) + text.slice(end + 2);
+                }
+            }
+
             const m = DEF.exec(text);
             if (!m) continue;
             const indent = m[1].length;

@@ -25,32 +25,55 @@
 синхронизирована с образцом [`../ved/ved.grammar`](../ved/ved.grammar) и с
 парсером схемы [`../../src/pro.py`](../../src/pro.py):
 
-- `comment.line` — `#` до конца строки, а также `//` до конца строки;
-- `string.quoted.raw` — «сырые» строки-регэкспы `r'...'` и `r"..."`;
+- `comment.line` — `//` до конца строки;
+- `comment.block` — блочный комментарий `/* ... */`;
 - `string.quoted` — обычные строки `'...'` и `"..."`;
-- `constant.numeric` — числа, в т.ч. с экспонентой `\d+(\.\d+)?[eE][-+]?\d+`;
+- `string.quoted.raw` — «сырые» строки-регэкспы `r'...'` и `r"..."`;
+- `constant.numeric` — числа, в т.ч. с экспонентой `1e-12`, `1e3`;
 - `variable.parameter` — ссылки на позиции в правилах перезаписи (`$1`, `$3`);
 - `constant.language` — `true` / `false` / `null`;
 - `keyword.control` — `option`, `inherit`;
-- `entity.name.tag` — имена правил и полей перед `:` (`comment`, `x`, `assign`),
-  а также аннотации вида `<yyyymmdd>`;
+- `entity.name.tag` — имена правил, полей и заголовков перед `:`
+  (`grammar`, `expr`, `literal`, `linear`), а также аннотации вида `<yyyymmdd>`;
 - `entity.name.type` — имена правил перед блоком `{...}` / `[...]` / `(...)`
-  (`var`, `point`, `line`, `circle`);
+  (`point`, `unit`, `unit/suffix`);
 - `keyword.operator` — `=`, `|`, `->`, `@`, `,`;
 - `punctuation.separator` — `:`.
 
 Пример:
 
 ```grammar
-# спецификация формата
-comment : r'#.*'
-scalar  : number | string
-var {
-    assign: id '=' expr { var[$1] = $3.eval }
-    use: id { var[$1] }
+grammar: ved
+description: 'спецификация формата .ved (синтаксис + система типов)'
+
+inherit: generic,shape
+
+expr : scalar | var
+
+// extend with Smalltalk-like syntax
+point {
+    literal: number '@' number
 }
-point [ x: number, y: number ]
-line ( from: point, to: point )
+
+// measurement units
+unit {
+    linear: 'mil' | 'in' | 'm'
+    electric: 'Ohm', 'A' , 'V', 'W', 'F' /* farad */, 'H' /* henry */
+    time: 's'
+    temp: 'C' | 'F' | 'K'
+}
+
+// unit scale suffixes
+unit/suffix {
+    p: 1e-12
+    n: 1e-9
+    u: 1e-6
+    m: 1e-3
+    k: 1e3
+    K: 1e3
+    M: 1e6
+    G: 1e9
+}
 ```
 
 ## Переход к определению
@@ -59,12 +82,12 @@ line ( from: point, to: point )
 языка `grammar`. Определением считается имя, за которым следует один из
 разделителей `:` `{` `[` `(` — объявление правила или поля:
 
-- `comment : r'#.*'` — скалярное (лексерное) правило;
-- `var { ... }` / `point [ ... ]` / `line ( ... )` — объектное/кортежное правило.
+- `grammar : ved` — заголовок/скалярное (лексерное) правило;
+- `point { ... }` / `unit { ... }` / `unit/suffix { ... }` — объектное правило.
 
 Ссылками являются имена типов в телах правил и полей: в примере выше
-`scalar : number | string` ссылается на правила `number` и `string`,
-а `line ( from: point, to: point )` — на правило `point`.
+`expr : scalar | var` ссылается на правила `scalar` и `var`, а
+`point { literal: number '@' number }` — на правило `number`.
 
 Действие доступно:
 

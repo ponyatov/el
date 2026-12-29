@@ -25,6 +25,11 @@
                 {
                     "name": "comment.line.double-slash.grammar",
                     "match": "//.*$"
+                },
+                {
+                    "name": "comment.block.grammar",
+                    "begin": "/\\*",
+                    "end": "\\*/"
                 }
             ]
         },
@@ -100,7 +105,7 @@
             "patterns": [
                 {
                     "name": "entity.name.type.grammar",
-                    "match": "[A-Za-z_][A-Za-z0-9_]*(?=\\s*[\\[\\(\\{])"
+                    "match": "[A-Za-z_][A-Za-z0-9_/]*(?=\\s*[\\[\\(\\{])"
                 }
             ]
         },

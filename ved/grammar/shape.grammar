@@ -1,7 +1,9 @@
 grammar: shape
 description: 'geometric shapes'
 
-// single point
+inherit: generic
+
+// single point (right/up coords)
 point {
     struct : x:number, y:number
     tuple  : tuple<number[2]>
@@ -15,4 +17,26 @@ line (
 
 circle ( center: point, radius: number )
 
-shape : point | line | circle
+// R2G2B2A2 low-bit color mode only with alpha transparency
+color_component: '#' [0-9a-fA-F] { scale_2bit(#2) }
+R: color_component
+G: color_component
+B: color_component
+A: color_component
+color : '#' R G B | '#' R G B A
+
+/// ширина линии
+line_width: number unit.geometric = 3px
+
+// графический слой
+layer { 
+    name: string // имя
+    color: color // цвет по умолчанию
+    lw: line_width
+}
+
+shape : point | line | circle {
+    layer: ?layer
+    color: ?color
+    lw: ?line_width
+}

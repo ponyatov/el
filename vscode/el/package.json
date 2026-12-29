@@ -1,7 +1,7 @@
 {
     "name": "el",
-    "icon": "logo.png",
     "displayName": "el",
+    "icon": "logo.png",
     "description": "расширение поддержки EDA-форматов",
     "version": "0.0.1",
     "publisher": "dponyatov",

@@ -1,7 +1,9 @@
 grammar: generic
 description: 'generic grammar for many infix languages'
 
-comment : r'#.*'
+line_comment : r'//.*$'
+block_comment: r'/\*.*\*/'
+comment : line_comment | block_comment
 
 id      : r'[_a-zA-Z][_a-zA-Z]+'
 number  : r'\d+(\.\d+)?[eE][-+]?\d+'

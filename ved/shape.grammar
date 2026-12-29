@@ -1,0 +1,18 @@
+grammar: shape
+description: 'geometric shapes'
+
+// single point
+point {
+    struct : x:number, y:number
+    tuple  : tuple<number[2]>
+    literal: number '@' number
+}
+
+line (
+    struct: from:point, to:point
+    tuple : tuple<point[2]>
+)
+
+circle ( center: point, radius: number )
+
+shape : point | line | circle

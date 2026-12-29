@@ -7,8 +7,11 @@
     "publisher": "dponyatov",
     "license": "MIT",
     "engines": {
-        "vscode": "^1.74.0"
+        "vscode": "^1.75.0"
     },
+    "extensionDependencies": [
+        "dponyatov.grammar"
+    ],
     "categories": [
         "Programming Languages",
         "Other"
@@ -16,6 +19,44 @@
     "main": "./extension.js",
     "activationEvents": [],
     "contributes": {
+        "languages": [
+            {
+                "id": "ved",
+                "aliases": [
+                    "ved",
+                    "VED"
+                ],
+                "extensions": [
+                    ".ved"
+                ],
+                "configuration": "./syntax/ved.language-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "ved",
+                "scopeName": "source.ved",
+                "path": "./syntax/ved.tmLanguage.json"
+            }
+        ],
+        "configuration": {
+            "title": "ved",
+            "properties": {
+                "ved.grid.mode": {
+                    "type": "string",
+                    "enum": [
+                        "schematic",
+                        "drawing"
+                    ],
+                    "enumDescriptions": [
+                        "рисование электросхем: точечная сетка 100 mil",
+                        "произвольная графика: миллиметровка 10/5/1 mm"
+                    ],
+                    "default": "schematic",
+                    "description": "Режим сетки привязки"
+                }
+            }
+        },
         "commands": [
             {
                 "command": "ved.hello",

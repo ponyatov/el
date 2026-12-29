@@ -1,0 +1,128 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "grammar",
+    "scopeName": "source.grammar",
+    "patterns": [
+        { "include": "#comment" },
+        { "include": "#rawstring" },
+        { "include": "#string" },
+        { "include": "#number" },
+        { "include": "#codevar" },
+        { "include": "#constant" },
+        { "include": "#keyword" },
+        { "include": "#field" },
+        { "include": "#type" },
+        { "include": "#angle" },
+        { "include": "#operator" }
+    ],
+    "repository": {
+        "comment": {
+            "patterns": [
+                {
+                    "name": "comment.line.number-sign.grammar",
+                    "match": "#.*$"
+                },
+                {
+                    "name": "comment.line.double-slash.grammar",
+                    "match": "//.*$"
+                }
+            ]
+        },
+        "rawstring": {
+            "patterns": [
+                {
+                    "name": "string.quoted.raw.grammar",
+                    "match": "\\br'[^']*'"
+                },
+                {
+                    "name": "string.quoted.raw.grammar",
+                    "match": "\\br\"[^\"]*\""
+                }
+            ]
+        },
+        "string": {
+            "patterns": [
+                {
+                    "name": "string.quoted.single.grammar",
+                    "match": "'[^']*'"
+                },
+                {
+                    "name": "string.quoted.double.grammar",
+                    "match": "\"[^\"]*\""
+                }
+            ]
+        },
+        "number": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.grammar",
+                    "match": "\\b-?\\d+(\\.\\d+)?([eE][-+]?\\d+)?\\b"
+                }
+            ]
+        },
+        "codevar": {
+            "patterns": [
+                {
+                    "name": "variable.parameter.grammar",
+                    "match": "\\$\\d+"
+                },
+                {
+                    "name": "variable.parameter.grammar",
+                    "match": "\\$[A-Za-z_][A-Za-z0-9_]*"
+                }
+            ]
+        },
+        "constant": {
+            "patterns": [
+                {
+                    "name": "constant.language.grammar",
+                    "match": "\\b(?:true|false|null)\\b"
+                }
+            ]
+        },
+        "keyword": {
+            "patterns": [
+                {
+                    "name": "keyword.control.grammar",
+                    "match": "\\b(?:option|inherit)\\b"
+                }
+            ]
+        },
+        "field": {
+            "patterns": [
+                {
+                    "name": "entity.name.tag.grammar",
+                    "match": "[A-Za-z_][A-Za-z0-9_]*(?=\\s*:)"
+                }
+            ]
+        },
+        "type": {
+            "patterns": [
+                {
+                    "name": "entity.name.type.grammar",
+                    "match": "[A-Za-z_][A-Za-z0-9_]*(?=\\s*[\\[\\(\\{])"
+                }
+            ]
+        },
+        "angle": {
+            "patterns": [
+                {
+                    "name": "entity.name.tag.grammar",
+                    "match": "<[A-Za-z0-9_]+>"
+                }
+            ]
+        },
+        "operator": {
+            "patterns": [
+                {
+                    "name": "keyword.operator.grammar",
+                    "match": "=|\\||->|@|,"
+                },
+                {
+                    "name": "punctuation.separator.grammar",
+                    "match": ":"
+                }
+            ]
+        }
+    }
+}

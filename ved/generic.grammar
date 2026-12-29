@@ -1,0 +1,23 @@
+grammar: generic
+description: 'generic grammar for many infix languages'
+
+comment : r'#.*'
+
+id      : r'[_a-zA-Z][_a-zA-Z]+'
+number  : r'\d+(\.\d+)?[eE][-+]?\d+'
+string  : r'\".*\"' | r"\'.*\'" + interpolation
+regex   : 'r' string
+
+scalar : number | string | regex
+
+var {
+    assign: id '=' expr { var[$1] = $3.eval }
+    use: id { var[$1] }
+}
+
+tuple<T[2]> : T ',' T
+
+collection: tuple | list | vector | map
+
+type : id ('<' generic '>')?
+typedef : id ':' type

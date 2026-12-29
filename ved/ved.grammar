@@ -1,0 +1,30 @@
+grammar: ved
+description: 'спецификация формата .ved (синтаксис + система типов)'
+
+inherit: generic,shape
+
+expr : scalar | var
+
+// extend with Smalltalk-like syntax
+point {
+    literal: number '@' number
+}
+
+# measurement units
+unit {
+    linear: 'mil' | 'in' | 'm'
+    electric: 'Ohm', 'A' , 'V'
+    time: 's'
+    temp: 'C' | 'K' | 'F'
+}
+
+# unit scale suffixes
+unit/suffix {
+    p: 1e-12
+    n: 1e-9
+    u: 1e-6
+    m: 1e-3
+    k: 1e3
+    M: 1e6
+    G: 1e9
+}

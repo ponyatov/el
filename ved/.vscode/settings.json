@@ -1,0 +1,17 @@
+{
+    // editor
+    "files.eol": "\n",
+    "files.insertFinalNewline": true,
+    "files.trimFinalNewlines": true,
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "editor.detectIndentation": false,
+    "editor.rulers": [80],
+    "editor.lineNumbers": "on",
+    "explorer.autoReveal": false,
+    "terminal.integrated.copyOnSelection": true,
+    "editor.formatOnSave": false,
+    "workbench.tree.indent": 24,
+    "files.autoSave": "afterDelay",
+    "files.autoSaveDelay": 2222
+}

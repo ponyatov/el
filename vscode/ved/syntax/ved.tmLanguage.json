@@ -1,0 +1,40 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "ved",
+    "scopeName": "source.ved",
+    "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#number" }
+    ],
+    "repository": {
+        "comment": {
+            "patterns": [
+                {
+                    "name": "comment.line.number-sign.ved",
+                    "match": "#.*$"
+                }
+            ]
+        },
+        "number": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.ved",
+                    "match": "\\d+(\\.\\d+)?[eE][-+]?\\d+"
+                }
+            ]
+        },
+        "string": {
+            "patterns": [
+                {
+                    "name": "string.quoted.double.ved",
+                    "match": "\".*\""
+                },
+                {
+                    "name": "string.quoted.single.ved",
+                    "match": "'.*'"
+                }
+            ]
+        }
+    }
+}

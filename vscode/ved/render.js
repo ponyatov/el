@@ -466,7 +466,7 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
         return { named: named, positional: positional };
     }
 
-    const SHAPE_TYPES = { point: 1, line: 1, pline: 1, circle: 1, rect: 1, pin: 1, layer: 1 };
+    const SHAPE_TYPES = { point: 1, line: 1, pline: 1, arc: 1, circle: 1, rect: 1, pin: 1, layer: 1 };
     // размер шрифта атрибутов и шаг их вертикального расположения (мм)
     const FONT_MM = 1.27, TEXT_STEP_MM = 2.0;
     // минимальный отступ изображения атрибута от bbox геометрии символа (мм)
@@ -486,6 +486,40 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
         throw new Error('ожидалась длина или число');
     }
 
+    // дуга эллипса (овал) по двум концевым точкам p1,p2 и высоте прогиба h.
+    // Хорда p1->p2 — большая ось овала (её полуось a = |p2-p1|/2), высота
+    // прогиба h — малая полуось (b = h) по нормали к хорде. Прогиб
+    // откладывается по нормали: h>0 — по левой нормали (в математических
+    // координатах, +Y вверх), h<0 — по правой. Концы овала имеют вертикальные
+    // касательные, поэтому последовательные овалы (обмотка катушки) стыкуются
+    // гладко. Возвращает фигуру kind:'arc' с центром (середина хорды),
+    // полуосями a/b и точками полилинии (для отрисовки/bbox).
+    function makeArc(p1, p2, h) {
+        const dx = p2.x - p1.x, dy = p2.y - p1.y;
+        const c = Math.hypot(dx, dy);
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        const a = c / 2;         // большая полуось (вдоль хорды)
+        const b = h || 0;        // малая полуось (прогиб по нормали)
+        if (c < 1e-12 || !h) {   // вырожденный овал -> прямой отрезок
+            return { kind: 'arc', from: p1, to: p2, h: b,
+                     center: { x: mx, y: my }, a: a, b: b,
+                     points: [{ x: p1.x, y: p1.y }, { x: p2.x, y: p2.y }] };
+        }
+        const ux = dx / c, uy = dy / c;
+        const nx = -uy, ny = ux; // левая нормаль к хорде
+        const N = 64, points = [];
+        // параметр phi: pi -> 0 (p1 -> вершина -> p2);
+        // P(phi) = M + a*cos(phi)*u + b*sin(phi)*n
+        for (let i = 0; i <= N; i++) {
+            const phi = Math.PI * (1 - i / N);
+            const ca = a * Math.cos(phi), sb = b * Math.sin(phi);
+            points.push({ x: mx + ca * ux + sb * nx,
+                          y: my + ca * uy + sb * ny });
+        }
+        return { kind: 'arc', from: p1, to: p2, h: b,
+                 center: { x: mx, y: my }, a: a, b: b, points: points };
+    }
+
     function buildShape(type, args, env, defUnit) {
         const a = {};
         for (const k in args.named) {
@@ -501,27 +535,47 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
             }
             a[k] = evalValue(args.named[k], env, defUnit);
         }
-        // позиционная часть как одно выражение; для pline она — список точек,
-        // поэтому вычисляется отдельно в своём case (иначе "лишние токены")
-        const p = (type === 'pline') ? [] : args.positional.map((x) => evalValue(x, env, defUnit));
+        // позиционная часть как одно выражение; для line/pline/arc она — список
+        // точек, поэтому вычисляется отдельно в своём case (иначе "лишние токены")
+        const p = (type === 'pline' || type === 'arc' || type === 'line') ? [] : args.positional.map((x) => evalValue(x, env, defUnit));
         // необязательные атрибуты shape { color, lw, layer, rot }
         const attrs = (sh) => {
             if (a.color) sh.color = a.color;
             if (a.lw != null) sh.lw = lwMM(a.lw, defUnit);
             if (a.layer) sh.layer = (typeof a.layer === 'string' && env[a.layer]) ? env[a.layer] : a.layer;
-            if (a.rot != null) sh.rot = num(a.rot);   // угол поворота, градусы (ccw)
+            if (a.rot != null) sh.rot = num(a.rot);   // угол поворота, градусы (CW+)
             return sh;
         };
         switch (type) {
             case 'point':
                 return attrs(p.length ? { kind: 'point', x: len(p[0], defUnit), y: len(p[1], defUnit) }
                                       : { kind: 'point', x: len(a.x, defUnit), y: len(a.y, defUnit) });
-            case 'line':
-                return attrs(p.length ? { kind: 'line', from: pt(p[0], defUnit), to: pt(p[1], defUnit) }
-                                      : { kind: 'line', from: pt(a.from, defUnit), to: pt(a.to, defUnit) });
+            case 'line': {
+                // концевые точки — позиционно через пробел ("line p1 p2") либо
+                // запятую ("line p1, p2"); иначе — именованные from:/to:
+                const toks = [];
+                for (const chunk of args.positional)
+                    for (const tk of String(chunk).split(/\\s+/)) if (tk) toks.push(tk);
+                return attrs(toks.length >= 2
+                    ? { kind: 'line', from: pt(evalValue(toks[0], env, defUnit), defUnit),
+                                     to: pt(evalValue(toks[1], env, defUnit), defUnit) }
+                    : { kind: 'line', from: pt(a.from, defUnit), to: pt(a.to, defUnit) });
+            }
             case 'circle':
                 return attrs(p.length ? { kind: 'circle', center: pt(p[0], defUnit), radius: len(p[1], defUnit) }
                                       : { kind: 'circle', center: pt(a.center || a.at, defUnit), radius: len(a.radius, defUnit) });
+            case 'arc': {
+                // дуга: концевые точки — позиционно (через пробел) либо from:/to:,
+                // высота прогиба — h: (sagitta; знак задаёт сторону прогиба)
+                const toks = [];
+                for (const chunk of args.positional)
+                    for (const tk of String(chunk).split(/\\s+/)) if (tk) toks.push(tk);
+                const p1 = toks.length ? pt(evalValue(toks[0], env, defUnit), defUnit)
+                                       : pt(a.from, defUnit);
+                const p2 = toks.length > 1 ? pt(evalValue(toks[1], env, defUnit), defUnit)
+                                           : pt(a.to, defUnit);
+                return attrs(makeArc(p1, p2, len(a.h, defUnit)));
+            }
             case 'rect': {
                 // прямоугольник: "rect w: h: [at:] [align:center|corner]"
                 const w = len(a.w, defUnit), h = len(a.h, defUnit);
@@ -675,6 +729,31 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
         let sampleList = null;  // накопление многострочного списка "sample: [ ... ]"
         let varList = null;     // накопление многострочного варианта "name: [ ... ]"
         let inBlock = false;    // внутри блочного комментария /* ... */
+        const groups = [];      // стек групп "[ ... ]": { layer, shapes }
+        // целевой список для добавляемых фигур: текущая группа, иначе геометрия
+        // активного блока, иначе фигуры верхнего уровня
+        function pushTarget() {
+            if (groups.length) return groups[groups.length - 1].shapes;
+            return stack.length ? blocks[stack[stack.length - 1]] : shapes;
+        }
+        // эффективные (унаследованные) атрибуты объемлющих групп:
+        // внешние -> внутренние (внутренние перекрывают внешние)
+        function groupAttrs() {
+            const a = {};
+            for (const g of groups) for (const k in g.attrs) a[k] = g.attrs[k];
+            return a;
+        }
+        // ссылки на унаследованные атрибуты по имени: одиночное имя атрибута
+        // в спецификации фигуры ("line ... layer", "arc ... h") разворачивается
+        // в "name:value" из объемлющего контейнера (значение подставляется как есть)
+        function substGroupAttrs(spec, attrs) {
+            let s = String(spec);
+            for (const k in attrs) {
+                const re = new RegExp('(^|[^A-Za-z0-9_])' + k + '(?![A-Za-z0-9_:=])', 'g');
+                s = s.replace(re, (m, pre) => pre + k + ':' + attrs[k]);
+            }
+            return s;
+        }
         // добавить директиву "sample:" — образец блока, возможно с вариантом
         // ("name" либо "name/variant") и смещением позиции ("x:.."/"y:..")
         function addSample(spec) {
@@ -696,8 +775,7 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
                 if (typeof v === 'number' && du) v = v * du;
                 sample[om[1]] = num(v);
             }
-            const target = stack.length ? blocks[stack[stack.length - 1]] : shapes;
-            target.push(sample);
+            pushTarget().push(sample);
         }
         for (let ln of String(src).split(/\\r?\\n/)) {
             // комментарии: '//' до конца строки и блочный '/* ... */'.
@@ -788,6 +866,36 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
                     }
                     continue;   // прочие строки внутри variant игнорируются
                 }
+                // группировка фигур "[ ... ]" (грамматика group): директивы
+                // "attr: value" внутри группы наследуются всеми фигурами группы
+                // (напр. "[ layer:draw ... ]" или "[ h:+50 ... ]"); вложенные
+                // группы поддерживаются стеком, внутренние атрибуты перекрывают
+                // открытие группы: "[" (возможно, с содержимым в той же строке,
+                // напр. "[ h:+50"): остаток строки обрабатывается ниже
+                if (/^\\[/.test(ln)) {
+                    groups.push({ attrs: {}, shapes: [] });
+                    ln = ln.slice(1).trim();
+                    if (!ln) continue;
+                }
+                if (groups.length) {
+                    // закрытие группы: перенести фигуры в родительскую группу
+                    // (или в геометрию блока/рисунок)
+                    if (/^\\]\\s*;?\\s*$/.test(ln)) {
+                        const g = groups.pop();
+                        const target = groups.length ? groups[groups.length - 1].shapes
+                                                     : (stack.length ? blocks[stack[stack.length - 1]] : shapes);
+                        for (const sh of g.shapes) target.push(sh);
+                        continue;
+                    }
+                    // директивы-атрибуты группы: "name = value" либо "name: value"
+                    // (кроме фигур и прочих директив) наследуются фигурами
+                    const ga = /^([A-Za-z_]\\w*)\\s*([:=])\\s*([\\s\\S]*)$/.exec(ln);
+                    if (ga && !/^(line|arc|pline|point|circle|rect|pin|sample|variant|default_unit)$/.test(ga[1])) {
+                        groups[groups.length - 1].attrs[ga[1]] = ga[3].trim();
+                        continue;
+                    }
+                    // прочие строки (фигуры) обрабатываются ниже обычным путём
+                }
                 // директива "sample: <name>[/<variant>]" либо список "sample: [ ... ]"
                 // вставляет геометрию блока в текущую позицию рисунка
                 const sm = /^sample\\s*:\\s*([\\s\\S]*)$/.exec(ln);
@@ -835,10 +943,17 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
                 const curUnit = stack.length ? units[stack[stack.length - 1]] : null;
                 const defUnit = curUnit ? toMM(1, curUnit) : null;
                 if (cm && SHAPE_TYPES[cm[1]]) {
-                    const value = buildShape(cm[1], parseArgs(cm[2]), env, defUnit);
+                    // унаследованные атрибуты объемлющих групп (внешние -> внутренние)
+                    const gattrs = groupAttrs();
+                    // ссылки по имени ("line ... layer", "arc ... h") -> "name:value"
+                    const spec = groups.length ? substGroupAttrs(cm[2], gattrs) : cm[2];
+                    const sargs = parseArgs(spec);
+                    // собственные именованные аргументы фигуры имеют приоритет
+                    for (const k in gattrs) if (sargs.named[k] == null) sargs.named[k] = gattrs[k];
+                    const value = buildShape(cm[1], sargs, env, defUnit);
                     if (name) env[name] = value;
                     const list = Array.isArray(value) ? value : [value];
-                    const target = stack.length ? blocks[stack[stack.length - 1]] : shapes;
+                    const target = pushTarget();
                     for (const sh of list) if (sh && sh.kind !== 'layer') target.push(sh);
                 } else {
                     const value = evalValue(rest, env, defUnit);
@@ -872,6 +987,11 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
             t.to = { x: s.to.x + dx, y: s.to.y + dy };
         } else if (s.kind === 'pline') {
             t.points = s.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        } else if (s.kind === 'arc') {
+            t.from = { x: s.from.x + dx, y: s.from.y + dy };
+            t.to = { x: s.to.x + dx, y: s.to.y + dy };
+            t.center = { x: s.center.x + dx, y: s.center.y + dy };
+            t.points = s.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         } else if (s.kind === 'circle') {
             t.center = { x: s.center.x + dx, y: s.center.y + dy };
         } else if (s.kind === 'rect' || s.kind === 'point' || s.kind === 'text') {
@@ -889,6 +1009,7 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
             let pts = [];
             if (s.kind === 'line') pts = [s.from, s.to];
             else if (s.kind === 'pline') pts = s.points;
+            else if (s.kind === 'arc') pts = s.points;
             else if (s.kind === 'rect') pts = [{ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y + s.h }];
             else if (s.kind === 'circle') pts = [{ x: s.center.x - s.radius, y: s.center.y - s.radius },
                                                  { x: s.center.x + s.radius, y: s.center.y + s.radius }];
@@ -999,6 +1120,7 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
     function anchorOf(s) {
         if (s.kind === 'line') return s.from;
         if (s.kind === 'pline') return s.points[0] || { x: 0, y: 0 };
+        if (s.kind === 'arc') return s.from;
         if (s.kind === 'circle') return s.center;
         return { x: s.x, y: s.y };
     }
@@ -1019,6 +1141,15 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
                 el.setAttribute('stroke-linecap', 'round');
                 el.setAttribute('stroke-linejoin', 'round');
             } else if (s.kind === 'pline') {
+                el = document.createElementNS(NS, 'polyline');
+                el.setAttribute('points', s.points.map((p) => p.x + ',' + p.y).join(' '));
+                el.setAttribute('fill', 'none');
+                el.setAttribute('stroke', st.stroke);
+                el.setAttribute('stroke-linecap', 'round');
+                el.setAttribute('stroke-linejoin', 'round');
+            } else if (s.kind === 'arc') {
+                // дуга отрисовывается полилинией из сэмплированных точек —
+                // устойчиво к отражению группы #drawing по Y
                 el = document.createElementNS(NS, 'polyline');
                 el.setAttribute('points', s.points.map((p) => p.x + ',' + p.y).join(' '));
                 el.setAttribute('fill', 'none');
@@ -1067,10 +1198,12 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
                 el.setAttribute('stroke-width', st.width);
                 if (s.rot) {   // поворот вокруг опорной точки фигуры
                     const o = anchorOf(s);
-                    // ось +Y направлена вверх (группа отражена), поэтому
-                    // положительный угол SVG совпадает с ccw — знак сохраняется
+                    // соглашение углов: положительный — по часовой стрелке (CW),
+                    // отрицательный — против (CCW). Группа #drawing отражена по Y,
+                    // поэтому для CW-положительного направления знак угла SVG
+                    // инвертируется (-s.rot)
                     el.setAttribute('transform',
-                        'rotate(' + s.rot + ' ' + o.x + ' ' + o.y + ')');
+                        'rotate(' + (-s.rot) + ' ' + o.x + ' ' + o.y + ')');
                 }
                 drawing.appendChild(el);
             }
@@ -1084,6 +1217,7 @@ function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
             let pts = [];
             if (s.kind === 'line') pts = [s.from, s.to];
             else if (s.kind === 'pline') pts = s.points;
+            else if (s.kind === 'arc') pts = s.points;
             else if (s.kind === 'rect') pts = [{ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y + s.h }];
             else if (s.kind === 'circle') pts = [{ x: s.center.x - s.radius, y: s.center.y - s.radius },
                                                  { x: s.center.x + s.radius, y: s.center.y + s.radius }];

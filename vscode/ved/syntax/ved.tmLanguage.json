@@ -79,7 +79,7 @@
             "patterns": [
                 {
                     "name": "entity.name.type.ved",
-                    "match": "\\b(?:point|line|pline|circle|rect|pin|layer)\\b"
+                    "match": "\\b(?:point|line|pline|arc|circle|rect|pin|layer)\\b"
                 }
             ]
         },

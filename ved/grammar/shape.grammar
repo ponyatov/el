@@ -21,6 +21,10 @@ line (
 // полилиния: две и более точек (через пробел или запятую)
 pline : [point{2,}]
 
+// дуга эллипса (овал): две концевые точки (from/to) — большая ось, и высота
+// прогиба h (малая полуось) по нормали к хорде
+arc ( from: point, to: point, h: length )
+
 circle ( center: point, radius: number )
 
 // R4G4B4A4 low-bit color mode with alpha transparency (4bit/component)
@@ -45,10 +49,22 @@ layer {
     font: font_size // размер шрифта текста слоя
 }
 
-// rotation angle (ccw)
+// angle: положительный — по часовой стрелке (CW), отрицательный — против (CCW)
 angle : number<-360..+360>
 
-shape : point | line | pline | circle {
+// группировка фигур: '[' ... ']' с общими (по умолчанию) атрибутами,
+// наследуемыми всеми фигурами группы. Внутри контейнера директивы
+// 'name = value' задают атрибуты (layer, color, lw, rot, h, ...), которые
+// применяются к фигурам группы; фигура может сослаться на унаследованный
+// атрибут, указав его имя без значения ('line ... layer', 'arc ... h').
+// Вложенные контейнеры перекрывают атрибуты внешних. Пример см.
+// ved/lib/sch/L.ved: '[ layer = draw ... [ h = +50 ... arc ... h ] ]'
+group [
+    attr: '[' (attr '=' value)* shape* ']'  // с общими (по умолчанию) атрибутами
+    plain: '[' shape* ']'                   // без общих атрибутов
+]
+
+shape : point | line | pline | arc | circle | group {
     layer: ?layer
     color: ?color
     lw: ?line_width

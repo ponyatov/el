@@ -1,0 +1,30 @@
+description: 'L: generic inductance'
+
+inductance : symbol {
+    name = 'L'
+    refdes = 'L?'
+    value = '0.1mkH'
+    [ layer=pins
+        line from:-300@0 to:-5mm@0 layer
+        line from:5mm@0 to:+300@0 layer
+    ]
+    [ layer=draw z=0 h=50
+        line -200@z -200@h layer
+        line -100@z -100@h layer
+        line -000@z -000@h layer
+        line +100@z +100@h layer
+        line +200@z +200@h layer
+        [ h=+50
+            arc -200@h -100@h h
+            arc -100@h    0@h h
+            arc    0@h +100@h h
+            arc +100@h +200@h h
+        ]
+    ]
+    [ layer = ports 
+        pin -300@0 index:1 layer
+        pin +300@0 index:2 layer
+    ]
+}
+
+sample: inductance

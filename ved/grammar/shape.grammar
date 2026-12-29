@@ -35,8 +35,12 @@ layer {
     lw: line_width
 }
 
+// rotation angle (ccw)
+angle : number<-360..+360>
+
 shape : point | line | circle {
     layer: ?layer
     color: ?color
     lw: ?line_width
+    rot: ?angle = 0
 }

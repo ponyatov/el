@@ -8,25 +8,23 @@ pin {
 
 // block connection port
 port : pin {
-    // position
-    pos: point
+    pos: point      // position relative to block orig
+    name: ?string
 }
 
 // attribute
 attr {
     name: string
     value: scalar
+    pos: ?point   // relative to block orig
+    visible: bool
 }
 
-refdes : attr { name: "refdes" }
-
 block {
-    orig: point     // local coordiante system origin
-    bbox: rect      // bounding box
-    refdes: ?string // reference designator
-    value: ?scalar  // optional value
-    model: ?string  // component model name
-    attr: ?[attr]   // arbitrary attributes
-    sub: ?[block]   // subblocks
-    port: ?[port]   // ports
+    orig: point             // local coordiante system origin
+    bbox: rect              // bounding box
+    attr: ?map<name,attr>   // arbitrary attributes
+    sub: ?[block]           // subblocks
+    port: ?[port]           // ports
+    ?[shape]                // block geometry
 }

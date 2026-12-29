@@ -1,4 +1,5 @@
-# line comment
+// line comment
+/* block comment */
 
 origin = point x:0 y:0
 line from: origin to: origin + 10@20

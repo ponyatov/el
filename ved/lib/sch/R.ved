@@ -1,0 +1,8 @@
+description: 'R: generic resistor'
+
+resistor : block {
+    name = 'R'
+    refdes = 'R'
+    value = '1k'
+    rect w:10mm h:4mm align:center
+}

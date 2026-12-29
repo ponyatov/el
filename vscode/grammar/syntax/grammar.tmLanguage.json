@@ -19,10 +19,6 @@
         "comment": {
             "patterns": [
                 {
-                    "name": "comment.line.number-sign.grammar",
-                    "match": "#.*$"
-                },
-                {
                     "name": "comment.line.double-slash.grammar",
                     "match": "//.*$"
                 },

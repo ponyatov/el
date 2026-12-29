@@ -22,13 +22,22 @@
 ## Язык `ved`
 
 Формат `ved` регистрируется по расширению файла `.ved` (шаблон —
-[`../ved/none.ved`](../ved/none.ved)). Подсветка синтаксиса
+[`../ved/dwg/none.ved`](../ved/dwg/none.ved)). Подсветка синтаксиса
 [`syntax/ved.tmLanguage.json`](syntax/ved.tmLanguage.json) синхронизирована со
-спецификацией [`../ved/ved.grammar`](../ved/ved.grammar):
+спецификацией [`../ved/grammar/ved.grammar`](../ved/grammar/ved.grammar)
+(наследует [`../ved/grammar/generic.grammar`](../ved/grammar/generic.grammar)
+и [`../ved/grammar/shape.grammar`](../ved/grammar/shape.grammar)):
 
-- `comment.line` — `#` до конца строки (`#.*`);
+- `comment.line` — `//` до конца строки; `comment.block` — `/* ... */`
+  (использование `#` в комментариях запрещено — `#` зарезервирован под цвет);
+- `constant.other.color` — цвет `#RGB` / `#RGBA` (2 бита на канал);
 - `string.quoted` — `"..."` и `'...'`;
-- `number` — с обязательной экспонентой: `\d+(\.\d+)?[eE][-+]?\d+`.
+- `constant.numeric` — число `\d+(\.\d+)?([eE][-+]?\d+)?`;
+- `keyword.other.unit` — единицы длины `px` | `mil` | `in` | `m`;
+- `constant.language` — константы `pi` и `e`;
+- `entity.name.type` — типы фигур `point` | `line` | `circle` | `layer`;
+- `entity.name.tag` — имена полей struct (`x:`, `from:`, `radius:`, `color:`, `lw:` …);
+- `keyword.operator` — `=` `@` `+` `-` `*` `/`; `punctuation.separator` — `:` и `,`.
 
 ## Split-редактор
 
@@ -112,8 +121,9 @@ en/ru). Обработчик навешен на сам канвас, поэто
 Поддерживаются: присваивание переменных (`origin = point x:0 y:0`,
 `red = #f00`, `main = layer name:"main" color:#0f0 lw:2px`), выражения с
 числами и точками (`+`, `-`, `*`, `/`), литерал точки `a@b` (например
-`origin + 10@20`), константы `pi`/`e`, комментарии `#` (не путать с
-цветом `#RGB`/`#RGBA`).
+`origin + 10@20`), константы `pi`/`e`, комментарии `//` и `/* ... */`
+(использование `#` в комментариях запрещено — `#` зарезервирован под
+цвет `#RGB`/`#RGBA`).
 
 Фигуры задаются в миллиметрах и ложатся на сетку; при первичном открытии
 вид автоматически вписывается в окно. Положение и масштаб вида сохраняются
@@ -125,7 +135,7 @@ en/ru). Обработчик навешен на сам канвас, поэто
 Расширение `ved` зависит от расширения [`grammar`](../grammar/README.md)
 (объявлено в [`package.json`](package.json) через `extensionDependencies`),
 которое обеспечивает подсветку файлов грамматик `.grammar` (в т.ч.
-[`../ved/ved.grammar`](../ved/ved.grammar)).
+[`../ved/grammar/ved.grammar`](../ved/grammar/ved.grammar)).
 
 ## Запуск
 

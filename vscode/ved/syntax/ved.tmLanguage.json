@@ -4,23 +4,34 @@
     "scopeName": "source.ved",
     "patterns": [
         { "include": "#comment" },
+        { "include": "#color" },
         { "include": "#string" },
-        { "include": "#number" }
+        { "include": "#number" },
+        { "include": "#unit" },
+        { "include": "#constant" },
+        { "include": "#shape" },
+        { "include": "#field" },
+        { "include": "#operator" }
     ],
     "repository": {
         "comment": {
             "patterns": [
                 {
-                    "name": "comment.line.number-sign.ved",
-                    "match": "#.*$"
+                    "name": "comment.line.double-slash.ved",
+                    "match": "//.*$"
+                },
+                {
+                    "name": "comment.block.ved",
+                    "begin": "/\\*",
+                    "end": "\\*/"
                 }
             ]
         },
-        "number": {
+        "color": {
             "patterns": [
                 {
-                    "name": "constant.numeric.ved",
-                    "match": "\\d+(\\.\\d+)?[eE][-+]?\\d+"
+                    "name": "constant.other.color.ved",
+                    "match": "#[0-9a-fA-F]{3,4}(?![0-9a-fA-F])"
                 }
             ]
         },
@@ -28,11 +39,63 @@
             "patterns": [
                 {
                     "name": "string.quoted.double.ved",
-                    "match": "\".*\""
+                    "match": "\"(?:[^\"\\\\]|\\\\.)*\""
                 },
                 {
                     "name": "string.quoted.single.ved",
-                    "match": "'.*'"
+                    "match": "'(?:[^'\\\\]|\\\\.)*'"
+                }
+            ]
+        },
+        "number": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.ved",
+                    "match": "\\b-?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?\\b"
+                }
+            ]
+        },
+        "unit": {
+            "patterns": [
+                {
+                    "name": "keyword.other.unit.ved",
+                    "match": "\\b(?:px|mil|in|m)\\b"
+                }
+            ]
+        },
+        "constant": {
+            "patterns": [
+                {
+                    "name": "constant.language.ved",
+                    "match": "\\b(?:pi|e)\\b"
+                }
+            ]
+        },
+        "shape": {
+            "patterns": [
+                {
+                    "name": "entity.name.type.ved",
+                    "match": "\\b(?:point|line|circle|layer)\\b"
+                }
+            ]
+        },
+        "field": {
+            "patterns": [
+                {
+                    "name": "entity.name.tag.ved",
+                    "match": "[A-Za-z_]\\w*(?=\\s*:)"
+                }
+            ]
+        },
+        "operator": {
+            "patterns": [
+                {
+                    "name": "keyword.operator.ved",
+                    "match": "=|@|\\+|-|\\*|/"
+                },
+                {
+                    "name": "punctuation.separator.ved",
+                    "match": "[:,]"
                 }
             ]
         }

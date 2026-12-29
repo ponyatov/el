@@ -464,9 +464,24 @@ class VedEditor {
     function parseVed(src) {
         const env = {};
         const shapes = [];
+        let inBlock = false;    // внутри блочного комментария /* ... */
         for (let ln of String(src).split(/\\r?\\n/)) {
-            // комментарий: '#' до конца строки, но не цвет-литерал #RGB/#RGBA
-            ln = ln.replace(/#(?!([0-9a-fA-F]{3,4})(?![0-9a-fA-F]))[^\\n]*/g, '').trim();
+            // комментарии: '//' до конца строки и блочный '/* ... */'.
+            // '#' использовать запрещено — он зарезервирован под цвет #RGB/#RGBA
+            if (inBlock) {
+                const e = ln.indexOf('*/');
+                if (e < 0) continue;        // строка целиком внутри комментария
+                ln = ln.slice(e + 2);
+                inBlock = false;
+            }
+            ln = ln.replace(/\\/\\/[^\\n]*/g, '');
+            const b = ln.indexOf('/*');
+            if (b >= 0) {
+                const e = ln.indexOf('*/', b + 2);
+                if (e < 0) { inBlock = true; ln = ln.slice(0, b); }
+                else ln = ln.slice(0, b) + ln.slice(e + 2);
+            }
+            ln = ln.trim();
             if (!ln) continue;
             try {
                 let name = null, rest = ln;

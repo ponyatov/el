@@ -34,11 +34,15 @@ color : '#' R G B | '#' R G B A
 /// ширина линии
 line_width: number unit.geometric = 3px
 
+/// размер шрифта
+font_size: length
+
 // графический слой
 layer { 
     name: string // имя
     color: color // цвет по умолчанию
     lw: line_width
+    font: font_size // размер шрифта текста слоя
 }
 
 // rotation angle (ccw)

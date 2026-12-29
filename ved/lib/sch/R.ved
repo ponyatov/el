@@ -2,7 +2,7 @@ description: 'R: generic resistor'
 
 resistor : symbol {
     name = 'R'
-    refdes = 'R'
+    refdes = 'R?'
     value = '1k'
     line from:-300@0 to:-5mm@0 layer:pins
     line from:5mm@0 to:+300@0 layer:pins

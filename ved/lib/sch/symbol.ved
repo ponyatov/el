@@ -18,6 +18,7 @@ symbol : block {
     value: ?scalar      // optional value
     model: ?string      // component model names
     default_unit: mil   // for coordinates and sizess
+    pin_grid: 100mil    // snap ports/pins to schematic grid
 }
 
 pin : port

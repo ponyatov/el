@@ -8,19 +8,41 @@
  * @param {string[]} [library] исходники .ved-библиотеки (общие слои/блоки):
  *   разбираются ДО документа, поэтому `layer:` и `sample:` разрешаются через
  *   другие .ved-файлы (кросс-файловые ссылки)
+ * @param {{regular?: string, slanted?: string}} [fonts] URI шрифтов ГОСТ в
+ *   поставке расширения (локальные ресурсы webview, offline): regular —
+ *   прямое начертание, slanted — наклонное (font-style: italic)
+ * @param {string} [cspSource] источник ресурсов webview (webview.cspSource)
+ *   для директивы font-src Content-Security-Policy
+ * @param {string} [fontStyle] начертание текста по умолчанию: normal | slanted
  * @returns {string} HTML-документ для vscode.WebviewPanel.webview.html
  */
-function renderHtml(text, gridMode, library) {
+function renderHtml(text, gridMode, library, fonts, cspSource, fontStyle) {
     const mode = JSON.stringify(gridMode);
     const src = JSON.stringify(text || '').replace(/</g, '\\u003c');
     const lib = JSON.stringify(library || []).replace(/</g, '\\u003c');
+    // шрифты ГОСТ (offline): подключаются из поставки расширения как
+    // локальные ресурсы webview; при отсутствии — системный sans-serif
+    const fnt = fonts || {};
+    const regular = fnt.regular ? JSON.stringify(fnt.regular).replace(/</g, '\\u003c') : null;
+    const slanted = fnt.slanted ? JSON.stringify(fnt.slanted).replace(/</g, '\\u003c') : null;
+    const style = (fontStyle === 'slanted') ? 'slanted' : 'normal';
+    const fontSrc = cspSource ? ' font-src ' + cspSource + ';' : '';
+    const face = (regular || slanted)
+        ? `@font-face { font-family: 'GOST Type A'; font-style: normal; font-weight: normal;
+                       src: url(${regular || slanted}) format('woff2'); }
+    @font-face { font-family: 'GOST Type A'; font-style: italic; font-weight: normal;
+                       src: url(${slanted || regular}) format('woff2'); }
+    `
+        : '';
+    const family = (regular || slanted) ? "'GOST Type A', sans-serif" : 'sans-serif';
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';${fontSrc}">
 <style>
+    ${face}
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
     svg { display: block; width: 100%; height: 100%;
           background: var(--vscode-editor-background); outline: none; }
@@ -98,6 +120,8 @@ function renderHtml(text, gridMode, library) {
     let SRC = ${src};       // исходный текст документа ved
     let LIB = ${lib};       // исходники .ved-библиотеки (кросс-файловые ссылки)
     let mode = ${mode};
+    const FAMILY = ${JSON.stringify(family)}; // шрифт текста (ГОСТ Type A, offline)
+    let fontStyle = ${JSON.stringify(style)}; // начертание текста: normal | slanted
     let scale = 4;          // пикселей на миллиметр (зум)
     let vx = -20, vy = -20; // левый верхний угол viewBox, мм
     let px = null, py = null; // последняя позиция курсора (пикселей, относительно канваса)
@@ -443,6 +467,17 @@ function renderHtml(text, gridMode, library) {
     }
 
     const SHAPE_TYPES = { point: 1, line: 1, pline: 1, circle: 1, rect: 1, pin: 1, layer: 1 };
+    // размер шрифта атрибутов и шаг их вертикального расположения (мм)
+    const FONT_MM = 1.27, TEXT_STEP_MM = 2.0;
+    // минимальный отступ изображения атрибута от bbox геометрии символа (мм)
+    const ATTR_MARGIN_MM = 1.0;
+    // кегль текста по ГОСТ 2.304-81 — это высота ПРОПИСНЫХ букв (мм). В шрифте
+    // GOST Type A высота прописных составляет лишь 652/1024 em (sCapHeight /
+    // unitsPerEm), поэтому номинальный размер ГОСТ пересчитывается в SVG
+    // font-size (em) домножением на обратный коэффициент: без этого текст
+    // отображается мельче заданного (напр. 3.5 мм -> ~2.2 мм).
+    const FONT_CAP_EM = 652 / 1024;  // высота прописных в долях em (метрики шрифта)
+    const FONT_EM = 1 / FONT_CAP_EM; // номинальный размер ГОСТ -> em (≈1.571)
 
     // длина: значение с единицей (мм) либо число (единица по умолчанию, иначе мм)
     function len(v, defUnit) {
@@ -512,7 +547,9 @@ function renderHtml(text, gridMode, library) {
                 return attrs({ kind: 'pline', points: pts });
             }
             case 'layer':
-                return { kind: 'layer', name: a.name, color: a.color || null, lw: lwMM(a.lw, defUnit) };
+                return { kind: 'layer', name: a.name, color: a.color || null,
+                         lw: lwMM(a.lw, defUnit),
+                         font: (a.font != null) ? len(a.font, defUnit) : null };
             default:
                 throw new Error('неизвестный тип: ' + type);
         }
@@ -619,9 +656,19 @@ function renderHtml(text, gridMode, library) {
     // - фигуры внутри блоков "name : type { ... }" / "name { ... }" — геометрия
     //   блока, рисуется только по директиве "sample: <name>";
     // - директива "sample: <name>" добавляет в рисунок геометрию блока <name>.
-    function parseSource(src, env, blocks, lib, units, variants) {
+    function parseSource(src, env, blocks, lib, units, variants, blockAttrs, attrDefs) {
         units = units || {};        // блок -> единица по умолчанию (default_unit)
         variants = variants || {};  // блок -> варианты графики (variant { ... })
+        blockAttrs = blockAttrs || {};  // блок -> значения атрибутов (key = value)
+        attrDefs = attrDefs || {};      // имя атрибута -> { visible, layer }
+        const blockMeta = {};           // блок -> поля объявления (visible:, layer:)
+        // по завершении блока: если он объявлял visible:, это тип атрибута —
+        // запоминаем видимость и слой по умолчанию для его атрибутов
+        function finalizeAttrDef(name) {
+            const meta = blockMeta[name];
+            if (meta && 'visible' in meta)
+                attrDefs[name] = { visible: meta.visible === true, layer: meta.layer || null };
+        }
         const shapes = [];
         const stack = [];       // стек открытых блоков (вложенность)
         const vstack = [];      // стек открытых variant-блоков (внутри блока)
@@ -689,11 +736,13 @@ function renderHtml(text, gridMode, library) {
                     continue;
                 }
                 // открытие блока: "name : type {" либо "name {"
-                const bm = /^([A-Za-z_]\\w*)\\s*(?::\\s*([A-Za-z_]\\w*))?\\s*\\{\\s*$/.exec(ln);
+                const bm = /^([A-Za-z_]\\w*)\\s*(?::\\s*([A-Za-z_][\\w.]*))?\\s*\\{\\s*$/.exec(ln);
                 if (bm) {
                     // новое определение блока перекрывает библиотечное
                     blocks[bm[1]] = [];
                     delete variants[bm[1]];
+                    blockAttrs[bm[1]] = {};
+                    blockMeta[bm[1]] = {};
                     // единица по умолчанию наследуется от базового типа (: symbol)
                     // либо от включающего блока; default_unit: переопределяет ниже
                     const parent = stack.length ? units[stack[stack.length - 1]] : null;
@@ -703,7 +752,12 @@ function renderHtml(text, gridMode, library) {
                     continue;
                 }
                 // закрытие блока или варианта: "}"
-                if (/^\\}\\s*;?\\s*$/.test(ln)) { (vstack.length ? vstack : stack).pop(); continue; }
+                if (/^\\}\\s*;?\\s*$/.test(ln)) {
+                    if (vstack.length) { vstack.pop(); continue; }
+                    const blk = stack.pop();
+                    if (blk) finalizeAttrDef(blk);
+                    continue;
+                }
                 // внутри variant: "name: [shape, ...]" и "default: name"
                 if (vstack.length) {
                     const blk = vstack[vstack.length - 1];
@@ -757,9 +811,22 @@ function renderHtml(text, gridMode, library) {
                     continue;
                 }
                 // метаданные/поля вида "key: value" (description:, inherit:, ...) —
-                // не геометрия и не выражение: пропускаем
+                // не геометрия и не выражение: пропускаем. Поля visible:/layer:
+                // внутри блока задают видимость и слой типа атрибута
                 const km = /^([A-Za-z_]\\w*)\\s*:\\s*([\\s\\S]*)$/.exec(ln);
-                if (km && !SHAPE_TYPES[km[1]]) continue;
+                if (km) {
+                    if (stack.length && (km[1] === 'visible' || km[1] === 'layer')) {
+                        const blk = stack[stack.length - 1];
+                        blockMeta[blk] = blockMeta[blk] || {};
+                        if (km[1] === 'visible') {
+                            const t = km[2].trim();
+                            if (/^(true|false)$/.test(t)) blockMeta[blk].visible = (t === 'true');
+                        } else {
+                            blockMeta[blk].layer = km[2].trim().replace(/^['"]|['"]$/g, '');
+                        }
+                    }
+                    if (!SHAPE_TYPES[km[1]]) continue;
+                }
                 let name = null, rest = ln;
                 const am = /^([A-Za-z_]\\w*)\\s*=\\s*([\\s\\S]+)$/.exec(ln);
                 if (am) { name = am[1]; rest = am[2].trim(); }
@@ -775,7 +842,16 @@ function renderHtml(text, gridMode, library) {
                     for (const sh of list) if (sh && sh.kind !== 'layer') target.push(sh);
                 } else {
                     const value = evalValue(rest, env, defUnit);
-                    if (name) env[name] = value;
+                    if (name) {
+                        env[name] = value;
+                        // присваивание "key = value" внутри блока — значение
+                        // атрибута блока (видимость определяется типом атрибута)
+                        if (stack.length && (typeof value === 'string' || typeof value === 'number')) {
+                            const blk = stack[stack.length - 1];
+                            blockAttrs[blk] = blockAttrs[blk] || {};
+                            blockAttrs[blk][name] = value;
+                        }
+                    }
                 }
             } catch (err) {
                 // для библиотечных файлов ошибки не засоряют консоль
@@ -784,7 +860,7 @@ function renderHtml(text, gridMode, library) {
         }
         // образцы: развернуть геометрию блоков НА МЕСТЕ их директив,
         // сохраняя порядок спецификации примитивов в .ved
-        return lib ? shapes : resolveSamples(shapes, blocks, variants, 0);
+        return lib ? shapes : resolveSamples(shapes, blocks, variants, blockAttrs, attrDefs, env, 0);
     }
 
     // смещение фигуры на (dx, dy) в мм (позиционирование образцов в рисунке)
@@ -798,15 +874,65 @@ function renderHtml(text, gridMode, library) {
             t.points = s.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         } else if (s.kind === 'circle') {
             t.center = { x: s.center.x + dx, y: s.center.y + dy };
-        } else if (s.kind === 'rect' || s.kind === 'point') {
+        } else if (s.kind === 'rect' || s.kind === 'point' || s.kind === 'text') {
             t.x = s.x + dx; t.y = s.y + dy;
         }
         return t;
     }
 
+    // bbox ГЕОМЕТРИИ набора фигур (мм): текстовые атрибуты не учитываются —
+    // bbox описывает сам рисунок символа, от которого откладывается отступ.
+    // Возвращает { minx, miny, maxx, maxy } либо null, если геометрии нет.
+    function shapesBBox(list) {
+        let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+        for (const s of list) {
+            let pts = [];
+            if (s.kind === 'line') pts = [s.from, s.to];
+            else if (s.kind === 'pline') pts = s.points;
+            else if (s.kind === 'rect') pts = [{ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y + s.h }];
+            else if (s.kind === 'circle') pts = [{ x: s.center.x - s.radius, y: s.center.y - s.radius },
+                                                 { x: s.center.x + s.radius, y: s.center.y + s.radius }];
+            else if (s.kind === 'point') pts = [{ x: s.x, y: s.y }];
+            for (const p of pts) {
+                minx = Math.min(minx, p.x); miny = Math.min(miny, p.y);
+                maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y);
+            }
+        }
+        if (!isFinite(minx)) return null;
+        return { minx: minx, miny: miny, maxx: maxx, maxy: maxy };
+    }
+
+    // текстовые фигуры видимых атрибутов блока: атрибут виден, если его тип
+    // объявлен с visible:true (напр. refdes в symbol.ved). Значения берутся из
+    // присваиваний "key = value" внутри блока, слой — из объявления типа атрибута.
+    // Атрибуты размещаются НАД bbox геометрии (box) с отступом не менее
+    // ATTR_MARGIN_MM: изображение атрибута не подходит к bbox ближе 1 мм.
+    // Несколько атрибутов укладываются в столбик вверх с шагом TEXT_STEP_MM.
+    function attrTextShapes(name, attrs, attrDefs, env, box) {
+        const a = attrs[name];
+        if (!a) return [];
+        const out = [];
+        let i = 0;
+        for (const k in a) {
+            const def = attrDefs[k];
+            if (!def || def.visible !== true) continue;
+            const v = a[k];
+            if (typeof v !== 'string' && typeof v !== 'number') continue;
+            const layer = (def.layer && env[def.layer]) || def.layer || null;
+            // по горизонтали — по центру bbox геометрии; по вертикали — отсчёт
+            // вверх от верхней грани bbox, начиная с отступа ATTR_MARGIN_MM
+            const x = box ? (box.minx + box.maxx) / 2 : 0;
+            const y0 = box ? box.maxy + ATTR_MARGIN_MM : 0;
+            out.push({ kind: 'text', x: x, y: y0 + i * TEXT_STEP_MM,
+                       value: String(v), layer: layer, color: null, lw: null });
+            i++;
+        }
+        return out;
+    }
+
     // замена плейсхолдеров { kind: 'sample', name } на геометрию блока name
     // (рекурсивно: блоки могут сами содержать директивы sample:)
-    function resolveSamples(list, blocks, variants, depth) {
+    function resolveSamples(list, blocks, variants, attrs, attrDefs, env, depth) {
         if (depth > 32) return list;    // защита от циклических ссылок
         const out = [];
         for (const s of list) {
@@ -819,8 +945,12 @@ function renderHtml(text, gridMode, library) {
                     console.warn('ved: вариант не найден: ' + s.name + '/' + s.variant);
                 let resolved = [];
                 if (geom.length || vshapes.length)
-                    resolved = resolveSamples(geom.concat(vshapes), blocks, variants, depth + 1);
+                    resolved = resolveSamples(geom.concat(vshapes), blocks, variants, attrs, attrDefs, env, depth + 1);
                 else console.warn('ved: образец не найден: ' + s.name);
+                // видимые атрибуты блока (refdes, value, ...) — над bbox
+                // геометрии с отступом не менее ATTR_MARGIN_MM (1 мм)
+                const box = shapesBBox(resolved);
+                resolved = resolved.concat(attrTextShapes(s.name, attrs, attrDefs, env, box));
                 if (s.x || s.y) resolved = resolved.map((sh) => translateShape(sh, s.x || 0, s.y || 0));
                 out.push.apply(out, resolved);
             } else {
@@ -841,23 +971,27 @@ function renderHtml(text, gridMode, library) {
         const blocks = {};
         const units = {};    // блок -> единица по умолчанию (default_unit)
         const variants = {}; // блок -> варианты графики (variant { ... })
-        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true, units, variants);
-        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true, units, variants);
-        return parseSource(src, env, blocks, false, units, variants);
+        const attrs = {};    // блок -> значения атрибутов (key = value)
+        const attrDefs = {}; // имя атрибута -> { visible, layer }
+        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true, units, variants, attrs, attrDefs);
+        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true, units, variants, attrs, attrDefs);
+        return parseSource(src, env, blocks, false, units, variants, attrs, attrDefs);
     }
 
     // стиль фигуры: цвет и толщина с учётом слоя
     function styleFor(s) {
         let color = (s.color && s.color.kind === 'color') ? s.color : null;
         let lw = s.lw;
+        let font = (s.size != null) ? s.size : FONT_MM; // кегль текста (мм)
         if (s.layer && s.layer.kind === 'layer') {
             if (!color && s.layer.color && s.layer.color.kind === 'color') color = s.layer.color;
             if (lw == null && s.layer.lw != null) lw = s.layer.lw;
+            if (s.layer.font != null) font = s.layer.font; // font: слоя -> кегль текста
         }
         const stroke = color ? 'rgba(' + color.r + ',' + color.g + ',' + color.b + ',' + color.a + ')'
                              : 'var(--vscode-editor-foreground)';
         const width = (lw != null) ? lw : (3 / MM_PX); // по умолчанию 3px
-        return { stroke: stroke, width: width };
+        return { stroke: stroke, width: width, font: font };
     }
 
     // опорная точка поворота: начало линии / первая точка полилинии /
@@ -912,6 +1046,22 @@ function renderHtml(text, gridMode, library) {
                 el.setAttribute('r', Math.max(st.width / 2, 0.2));
                 el.setAttribute('stroke', 'none');
                 el.setAttribute('fill', st.stroke);
+            } else if (s.kind === 'text') {
+                // текст атрибута: группа #drawing отражена по Y, поэтому
+                // компенсируем масштабом — иначе надпись будет зеркальной
+                el = document.createElementNS(NS, 'text');
+                el.setAttribute('transform',
+                    'translate(' + s.x + ',' + s.y + ') scale(1,-1)');
+                el.setAttribute('fill', st.stroke);
+                el.setAttribute('stroke', 'none');
+                // кегль ГОСТ (высота прописных, мм) -> em SVG font-size
+                el.setAttribute('font-size', st.font * FONT_EM);
+                // шрифт ГОСТ из поставки расширения (offline); наклонное
+                // начертание — ГОСТ-стиль (font-style: italic -> slanted)
+                el.setAttribute('font-family', FAMILY);
+                if (fontStyle === 'slanted') el.setAttribute('font-style', 'italic');
+                el.setAttribute('text-anchor', 'middle');
+                el.textContent = s.value;
             }
             if (el) {
                 el.setAttribute('stroke-width', st.width);
@@ -938,6 +1088,7 @@ function renderHtml(text, gridMode, library) {
             else if (s.kind === 'circle') pts = [{ x: s.center.x - s.radius, y: s.center.y - s.radius },
                                                  { x: s.center.x + s.radius, y: s.center.y + s.radius }];
             else if (s.kind === 'point') pts = [s];
+            else if (s.kind === 'text') pts = [{ x: s.x, y: s.y }];
             for (const p of pts) {
                 minx = Math.min(minx, p.x); miny = Math.min(miny, p.y);
                 maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y);
@@ -979,8 +1130,12 @@ function renderHtml(text, gridMode, library) {
             shapes = parseVed(SRC);
             renderVed(shapes);
         } else if (msg.type === 'ved.config') {
+            const restyle = (msg.fontStyle && msg.fontStyle !== fontStyle);
             mode = msg.mode;
-            apply();
+            if (msg.fontStyle) fontStyle = msg.fontStyle;
+            // смена начертания текста требует перерисовки фигур (font-style
+            // задаётся на элементе); смена режима сетки — только apply()
+            if (restyle) renderVed(shapes); else apply();
         }
     });
 })();

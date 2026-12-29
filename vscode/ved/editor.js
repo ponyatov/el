@@ -79,6 +79,13 @@ class VedEditor {
             .get('grid.mode', 'schematic');
     }
 
+    /** начертание текста по умолчанию: normal | slanted (шрифт ГОСТ) */
+    static fontStyle() {
+        return vscode.workspace
+            .getConfiguration('ved')
+            .get('font.style', 'normal');
+    }
+
     /** относится ли документ к языку ved */
     static isVed(document) {
         return !!document && document.languageId === 'ved';

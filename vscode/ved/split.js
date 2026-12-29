@@ -70,7 +70,8 @@ class VedSplit {
             ),
             vscode.workspace.onDidCloseTextDocument((doc) => this.close(doc)),
             vscode.workspace.onDidChangeConfiguration((e) => {
-                if (e.affectsConfiguration('ved.grid.mode')) this.redraw();
+                if (e.affectsConfiguration('ved.grid.mode') ||
+                    e.affectsConfiguration('ved.font.style')) this.redraw();
             }),
             // активация вкладки редактора -> раскрыть парную вкладку рендера
             vscode.window.onDidChangeActiveTextEditor((ed) =>
@@ -120,7 +121,14 @@ class VedSplit {
         this.sync.setFile(editor.fsPath, text);
         const lib = this.sync.library(editor.fsPath);
         this.libs.set(key, JSON.stringify(lib));
-        panel.webview.html = renderHtml(text, VedEditor.gridMode(), lib);
+        panel.webview.html = renderHtml(
+            text,
+            VedEditor.gridMode(),
+            lib,
+            this.fonts(panel),
+            panel.webview.cspSource,
+            VedEditor.fontStyle()
+        );
         // фокус панели рендера при наведении курсора (сообщение из render.js):
         // перекрестье и хоткеи работают только при активном фокусе webview.
         // Колонка панели задаётся явно (panel.viewColumn): reveal(undefined, ...)
@@ -171,11 +179,10 @@ class VedSplit {
     }
 
     /**
-     * вкладку рендера нельзя закрыть отдельно от редактора — восстановить.
-     * Восстановление отложено (setTimeout): пересоздание панели прямо в
-     * обработчике onDidDispose схлопывает группу редактора (закрытие панели
-     * закрывало и окно редактора). Ждём завершения закрытия группы, затем
-     * пересоздаём панель, только если документ ещё открыт.
+     * вкладка рендера закрыта пользователем: закрыть и парный редактор, чтобы
+     * пара «редактор + рендер» закрывалась целиком с любой стороны. Если панель
+     * закрыта программно вслед за редактором (close), закрывать редактор не
+     * нужно — ключ помечен в intentional.
      */
     onDispose(key) {
         this.panels.delete(key);
@@ -184,11 +191,32 @@ class VedSplit {
             this.intentional.delete(key);
             return;
         }
-        setTimeout(() => {
-            if (this.disposed || this.panels.has(key)) return;
-            const doc = VedEditor.find(key);
-            if (doc) this.open(doc);
-        }, 0);
+        const doc = VedEditor.find(key);
+        if (!doc) return;
+        // вкладка редактора не найдена (документ открыт без видимой вкладки) —
+        // вернуть панель, чтобы пара осталась вместе
+        if (!this.closeEditor(key)) this.open(doc);
+    }
+
+    /**
+     * закрыть вкладку текстового редактора документа (если она открыта).
+     * Закрытие вкладки вызывает onDidCloseTextDocument, который подчистит
+     * состояние (close). @returns {boolean} найдена ли и закрыта вкладка
+     */
+    closeEditor(key) {
+        for (const group of vscode.window.tabGroups.all) {
+            for (const tab of group.tabs) {
+                const input = tab.input;
+                if (
+                    input instanceof vscode.TabInputText &&
+                    input.uri.toString() === key
+                ) {
+                    vscode.window.tabGroups.close(tab).then(undefined, () => {});
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -270,11 +298,33 @@ class VedSplit {
         this.sync.removeFile(document.uri.fsPath);
     }
 
-    /** синхронизация настроек: разослать режим сетки во все панели рендера */
+    /**
+     * URI шрифтов ГОСТ из поставки расширения: локальные ресурсы webview
+     * (fonts/*.woff2) — рендер подключает их как @font-face, без обращения к
+     * сети (offline). regular — прямое начертание, slanted — наклонное.
+     */
+    fonts(panel) {
+        const dir = vscode.Uri.joinPath(this.context.extensionUri, 'fonts');
+        return {
+            regular: panel.webview
+                .asWebviewUri(vscode.Uri.joinPath(dir, 'gost-type-a-regular.woff2'))
+                .toString(),
+            slanted: panel.webview
+                .asWebviewUri(vscode.Uri.joinPath(dir, 'gost-type-a-slanted.woff2'))
+                .toString()
+        };
+    }
+
+    /** синхронизация настроек: разослать режим сетки и начертание во все рендеры */
     redraw() {
         const mode = VedEditor.gridMode();
+        const fontStyle = VedEditor.fontStyle();
         for (const panel of this.panels.values()) {
-            panel.webview.postMessage({ type: MSG.config, mode: mode });
+            panel.webview.postMessage({
+                type: MSG.config,
+                mode: mode,
+                fontStyle: fontStyle
+            });
         }
     }
 

@@ -13,7 +13,10 @@
 - [`package.json`](package.json) — манифест расширения (точка входа, команды, языки)
 - [`logo.png`](logo.png) — иконка расширения (256×256 RGBA)
 - [`extension.js`](extension.js) — код расширения (`activate` / `deactivate`)
-- [`editor.js`](editor.js) — минимальный split-редактор (`VedEditor`)
+- [`editor.js`](editor.js) — текстовый редактор: split-редактор (`VedEditor`),
+  управление панелями предпросмотра и синхронизация с документом
+- [`render.js`](render.js) — окно рендера: генерация HTML/SVG-канваса
+  (`renderHtml`), сетка, зум и отрисовка фигур формата `ved`
 - [`syntax/ved.language-configuration.json`](syntax/ved.language-configuration.json) — конфигурация языка `ved` (скобки, комментарии)
 - [`syntax/ved.tmLanguage.json`](syntax/ved.tmLanguage.json) — TextMate-грамматика (`source.ved`)
 - [`.vscodeignore`](.vscodeignore) — исключения при упаковке
@@ -109,9 +112,14 @@ en/ru). Обработчик навешен на сам канвас, поэто
 - `layer` — графический слой: `name:` (строка), `color:`, `lw:`.
 
 У фигур `point`/`line`/`circle` есть необязательные атрибуты `color:`,
-`lw:` и `layer:` (слой задаёт цвет и толщину по умолчанию). Struct-форма
-(`from:` `to:`) и tuple-форма (`p1, p2`) могут сочетаться с атрибутами:
-`line p1, p2 color: #f00`.
+`lw:`, `layer:` и `rot:` (слой задаёт цвет и толщину по умолчанию).
+Struct-форма (`from:` `to:`) и tuple-форма (`p1, p2`) могут сочетаться с
+атрибутами: `line p1, p2 color: #f00 rot: 45`.
+
+- **поворот** `rot` — угол в градусах (`-360..+360`), положительное
+  направление — против часовой стрелки (ccw). Фигура вращается вокруг
+  своей опорной точки: начало `line` (`from`), центр `circle`
+  (`center`) или сама `point`. По умолчанию `rot: 0`.
 
 - **цвет** — `#RGB` или `#RGBA`, 2 бита на канал (R2G2B2A2): каждая
   шестнадцатеричная цифра масштабируется к уровню `0/1/2/3`;

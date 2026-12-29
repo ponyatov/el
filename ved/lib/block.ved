@@ -1,0 +1,32 @@
+// generic graphical block (ierarchical)
+
+// electrical component pin with props
+pin {
+    name: ?string
+    index: ?int
+}
+
+// block connection port
+port : pin {
+    // position
+    pos: point
+}
+
+// attribute
+attr {
+    name: string
+    value: scalar
+}
+
+refdes : attr { name: "refdes" }
+
+block {
+    orig: point     // local coordiante system origin
+    bbox: rect      // bounding box
+    refdes: ?string // reference designator
+    value: ?scalar  // optional value
+    model: ?string  // component model name
+    attr: ?[attr]   // arbitrary attributes
+    sub: ?[block]   // subblocks
+    port: ?[port]   // ports
+}

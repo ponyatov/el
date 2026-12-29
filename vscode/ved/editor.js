@@ -68,14 +68,16 @@ class VedEditor {
         if (doc) this.open(doc);
     }
 
-    /** обновить предпросмотр при изменении документа */
+    /** обновить предпросмотр при изменении документа (без перезагрузки панели) */
     update(document) {
         const key = document.uri.toString();
         const panel = this.panels.get(key);
         if (panel) {
             const text = document.getText();
             this.texts.set(key, text);
-            panel.webview.html = this.html(text);
+            // postMessage вместо panel.webview.html: не перезагружаем webview,
+            // поэтому фокус не перескакивает из редактора в окно рендера
+            panel.webview.postMessage({ type: 'ved.update', text: text });
         }
     }
 
@@ -93,8 +95,9 @@ class VedEditor {
 
     /** перерисовать все панели (например, при смене режима сетки) */
     redraw() {
-        for (const [key, panel] of this.panels) {
-            panel.webview.html = this.html(this.texts.get(key));
+        const mode = this.gridMode();
+        for (const panel of this.panels.values()) {
+            panel.webview.postMessage({ type: 'ved.config', mode: mode });
         }
     }
 
@@ -125,11 +128,6 @@ class VedEditor {
     .crosshair.on { display: block; }
     .crosshair line { stroke: var(--vscode-editor-foreground); stroke-width: 1;
                       vector-effect: non-scaling-stroke; }
-    .drawing line, .drawing circle {
-        fill: none; stroke: var(--vscode-editor-foreground); stroke-width: 1;
-        vector-effect: non-scaling-stroke;
-    }
-    .drawing .pt { fill: var(--vscode-editor-foreground); stroke: none; }
 </style>
 </head>
 <body>
@@ -193,7 +191,7 @@ class VedEditor {
         return w;
     })();
     const ZOOM1 = MM_PX;    // масштаб 1:1 — 1 mm сетки занимает ровно 1 mm на экране
-    const SRC = ${src};     // исходный текст документа ved
+    let SRC = ${src};       // исходный текст документа ved
     let mode = ${mode};
     let scale = 4;          // пикселей на миллиметр (зум)
     let vx = -20, vy = -20; // левый верхний угол viewBox, мм
@@ -265,8 +263,10 @@ class VedEditor {
         setScale(scale * factor, e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
 
-    // хоткеи по физическим клавишам (event.code) — не зависят от раскладки en/ru
-    window.addEventListener('keydown', function (e) {
+    // хоткеи по физическим клавишам (event.code) — не зависят от раскладки en/ru.
+    // Обработчик на самом канвасе: срабатывает только когда фокус в окне рендера
+    // (клик по канвасу), а не при работе в текстовом редакторе слева.
+    svg.addEventListener('keydown', function (e) {
         switch (e.code) {
             case 'KeyG':
                 mode = (mode === 'schematic') ? 'drawing' : 'schematic';
@@ -308,22 +308,50 @@ class VedEditor {
         }
         svg.focus();
     });
-    svg.focus();
 
     // ---- разбор и рендер формата ved ----
     const NS = 'http://www.w3.org/2000/svg';
     const drawing = document.getElementById('drawing');
 
+    // единицы длины -> мм (px зависит от физического разрешения экрана)
+    function toMM(v, unit) {
+        switch (unit) {
+            case 'px':  return v / MM_PX;
+            case 'mil': return v * 0.0254;
+            case 'in':  return v * 25.4;
+            case 'm':   return v * 1000;
+            default:    return v;
+        }
+    }
+
+    // цвет #RGB / #RGBA: 2 бита на канал (R2G2B2A2)
+    function parseColor(s) {
+        const m = /^#([0-9a-fA-F]{3,4})$/.exec(s.trim());
+        if (!m) return null;
+        const h = m[1];
+        const c = (ch) => Math.floor(parseInt(ch, 16) / 4) * 85; // 4bit -> 2bit -> 0..255
+        const a = (h.length === 4) ? Math.floor(parseInt(h[3], 16) / 4) / 3 : 1;
+        return { kind: 'color', r: c(h[0]), g: c(h[1]), b: c(h[2]), a: a };
+    }
+
+    // длина с единицей: "<number><unit>", unit = px|mil|in|m
+    function parseLength(s) {
+        const m = /^([0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?\\d+)?)\\s*(px|mil|in|m)$/.exec(s.trim());
+        if (!m) return null;
+        return { kind: 'length', mm: toMM(parseFloat(m[1]), m[2]) };
+    }
+
     function isPt(v) { return v && typeof v === 'object' && typeof v.x === 'number' && typeof v.y === 'number'; }
     function num(v) { if (typeof v !== 'number') throw new Error('ожидалось число'); return v; }
     function pt(v) { if (isPt(v)) return v; if (typeof v === 'number') return { x: v, y: v }; throw new Error('ожидалась точка'); }
+    function lwMM(v) { if (v && v.kind === 'length') return v.mm; if (typeof v === 'number') return v / MM_PX; return null; }
     function addVal(a, b) { if (isPt(a) || isPt(b)) { const A = pt(a), B = pt(b); return { x: A.x + B.x, y: A.y + B.y }; } return a + b; }
     function subVal(a, b) { if (isPt(a) || isPt(b)) { const A = pt(a), B = pt(b); return { x: A.x - B.x, y: A.y - B.y }; } return a - b; }
     function mulVal(a, b) { if (isPt(a)) { const n = num(b); return { x: a.x * n, y: a.y * n }; } if (isPt(b)) { const n = num(a); return { x: b.x * n, y: b.y * n }; } return a * b; }
     function divVal(a, b) { if (isPt(a)) { const n = num(b); return { x: a.x / n, y: a.y / n }; } return a / b; }
 
     function tokenize(s) {
-        return s.match(/\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?|[A-Za-z_]\\w*|@|[+\\-*/()]/g) || [];
+        return s.match(/#[0-9a-fA-F]{3,4}(?![0-9a-fA-F])|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?|[A-Za-z_]\\w*|@|[+\\-*/()]/g) || [];
     }
 
     // вычислить выражение: числа, точки x@y, + - * /, pi/e, переменные
@@ -338,6 +366,8 @@ class VedEditor {
             if (t === '(') { const v = expr(); expect(')'); return v; }
             if (t === '-') { const v = primary(); if (typeof v !== 'number') throw new Error('унарный минус только для чисел'); return -v; }
             if (t === '+') return primary();
+            if (t[0] === '#') { const c = parseColor(t); if (c) return c; throw new Error('неверный цвет: ' + t); }
+            if (t[0] === '"' || t[0] === "'") return t.slice(1, -1);
             if (/^\\d/.test(t)) return parseFloat(t);
             if (t === 'pi') return Math.PI;
             if (t === 'e') return Math.E;
@@ -370,47 +400,87 @@ class VedEditor {
         return v;
     }
 
-    // именованные аргументы: "name: expr" подряд
+    // значение аргумента: цвет, длина, либо выражение
+    function evalValue(s, env) {
+        const str = String(s).trim();
+        const c = parseColor(str); if (c) return c;
+        const l = parseLength(str); if (l) return l;
+        return evaluate(tokenize(str), env);
+    }
+
+    // аргументы: "name: value" (struct) и/или позиционные через запятую (tuple).
+    // Позиционная часть — всё до первого "name:" (например "line p1, p2 color: #f00").
     function parseArgs(s) {
         const re = /([A-Za-z_]\\w*)\\s*:/g;
         const marks = [];
         let m;
         while ((m = re.exec(s))) marks.push({ name: m[1], start: m.index, end: re.lastIndex });
-        const args = {};
-        for (let k = 0; k < marks.length; k++) {
-            const vs = marks[k].end;
-            const ve = (k + 1 < marks.length) ? marks[k + 1].start : s.length;
-            args[marks[k].name] = s.slice(vs, ve).trim();
+        const named = {};
+        let leading = s;
+        if (marks.length) {
+            leading = s.slice(0, marks[0].start);
+            for (let k = 0; k < marks.length; k++) {
+                const vs = marks[k].end;
+                const ve = (k + 1 < marks.length) ? marks[k + 1].start : s.length;
+                named[marks[k].name] = s.slice(vs, ve).trim();
+            }
         }
-        return args;
+        const positional = leading.split(',').map((x) => x.trim()).filter((x) => x.length);
+        return { named: named, positional: positional };
     }
+
+    const SHAPE_TYPES = { point: 1, line: 1, circle: 1, layer: 1 };
 
     function buildShape(type, args, env) {
         const a = {};
-        for (const k in args) a[k] = evaluate(tokenize(args[k]), env);
+        for (const k in args.named) a[k] = evalValue(args.named[k], env);
+        const p = args.positional.map((x) => evalValue(x, env));
+        let shape;
         switch (type) {
-            case 'point':  return { kind: 'point', x: num(a.x), y: num(a.y) };
-            case 'line':   return { kind: 'line', from: pt(a.from), to: pt(a.to) };
-            case 'circle': return { kind: 'circle', center: pt(a.center || a.at), radius: num(a.radius) };
-            default: throw new Error('неизвестная фигура: ' + type);
+            case 'point':
+                shape = p.length ? { kind: 'point', x: num(p[0]), y: num(p[1]) }
+                                 : { kind: 'point', x: num(a.x), y: num(a.y) };
+                break;
+            case 'line':
+                shape = p.length ? { kind: 'line', from: pt(p[0]), to: pt(p[1]) }
+                                 : { kind: 'line', from: pt(a.from), to: pt(a.to) };
+                break;
+            case 'circle':
+                shape = p.length ? { kind: 'circle', center: pt(p[0]), radius: num(p[1]) }
+                                 : { kind: 'circle', center: pt(a.center || a.at), radius: num(a.radius) };
+                break;
+            case 'layer':
+                return { kind: 'layer', name: a.name, color: a.color || null, lw: lwMM(a.lw) };
+            default:
+                throw new Error('неизвестный тип: ' + type);
         }
+        // необязательные атрибуты shape { color, lw, layer }
+        if (a.color) shape.color = a.color;
+        if (a.lw != null) shape.lw = lwMM(a.lw);
+        if (a.layer) shape.layer = (typeof a.layer === 'string' && env[a.layer]) ? env[a.layer] : a.layer;
+        return shape;
     }
 
     function parseVed(src) {
         const env = {};
         const shapes = [];
         for (let ln of String(src).split(/\\r?\\n/)) {
-            ln = ln.replace(/#.*$/, '').trim();
+            // комментарий: '#' до конца строки, но не цвет-литерал #RGB/#RGBA
+            ln = ln.replace(/#(?!([0-9a-fA-F]{3,4})(?![0-9a-fA-F]))[^\\n]*/g, '').trim();
             if (!ln) continue;
             try {
                 let name = null, rest = ln;
                 const am = /^([A-Za-z_]\\w*)\\s*=\\s*([\\s\\S]+)$/.exec(ln);
                 if (am) { name = am[1]; rest = am[2].trim(); }
                 const cm = /^([A-Za-z_]\\w*)\\s*([\\s\\S]*)$/.exec(rest);
-                if (!cm) continue;
-                const value = buildShape(cm[1], parseArgs(cm[2]), env);
-                if (name) env[name] = value;
-                if (value && value.kind) shapes.push(value);
+                if (cm && SHAPE_TYPES[cm[1]]) {
+                    const value = buildShape(cm[1], parseArgs(cm[2]), env);
+                    if (name) env[name] = value;
+                    if (value.kind !== 'layer') shapes.push(value);
+                } else {
+                    const value = evalValue(rest, env);
+                    if (name) env[name] = value;
+                }
             } catch (err) {
                 console.warn('ved: ' + ln + ' — ' + err.message);
             }
@@ -418,25 +488,49 @@ class VedEditor {
         return shapes;
     }
 
+    // стиль фигуры: цвет и толщина с учётом слоя
+    function styleFor(s) {
+        let color = (s.color && s.color.kind === 'color') ? s.color : null;
+        let lw = s.lw;
+        if (s.layer && s.layer.kind === 'layer') {
+            if (!color && s.layer.color && s.layer.color.kind === 'color') color = s.layer.color;
+            if (lw == null && s.layer.lw != null) lw = s.layer.lw;
+        }
+        const stroke = color ? 'rgba(' + color.r + ',' + color.g + ',' + color.b + ',' + color.a + ')'
+                             : 'var(--vscode-editor-foreground)';
+        const width = (lw != null) ? lw : (3 / MM_PX); // по умолчанию 3px
+        return { stroke: stroke, width: width };
+    }
+
     function renderVed(shapes) {
         while (drawing.firstChild) drawing.removeChild(drawing.firstChild);
         for (const s of shapes) {
+            if (s.kind === 'layer') continue;
+            const st = styleFor(s);
             let el = null;
             if (s.kind === 'line') {
                 el = document.createElementNS(NS, 'line');
                 el.setAttribute('x1', s.from.x); el.setAttribute('y1', s.from.y);
                 el.setAttribute('x2', s.to.x);   el.setAttribute('y2', s.to.y);
+                el.setAttribute('fill', 'none');
+                el.setAttribute('stroke', st.stroke);
             } else if (s.kind === 'circle') {
                 el = document.createElementNS(NS, 'circle');
                 el.setAttribute('cx', s.center.x); el.setAttribute('cy', s.center.y);
                 el.setAttribute('r', s.radius);
+                el.setAttribute('fill', 'none');
+                el.setAttribute('stroke', st.stroke);
             } else if (s.kind === 'point') {
                 el = document.createElementNS(NS, 'circle');
-                el.setAttribute('class', 'pt');
                 el.setAttribute('cx', s.x); el.setAttribute('cy', s.y);
-                el.setAttribute('r', 0.5);
+                el.setAttribute('r', Math.max(st.width / 2, 0.2));
+                el.setAttribute('stroke', 'none');
+                el.setAttribute('fill', st.stroke);
             }
-            if (el) drawing.appendChild(el);
+            if (el) {
+                el.setAttribute('stroke-width', st.width);
+                drawing.appendChild(el);
+            }
         }
     }
 
@@ -466,7 +560,7 @@ class VedEditor {
         apply();
     }
 
-    const shapes = parseVed(SRC);
+    let shapes = parseVed(SRC);
     renderVed(shapes);
     if (savedState.scale == null) {
         fit(shapes);   // первичный показ: вписать всё в окно
@@ -474,6 +568,20 @@ class VedEditor {
         scale = savedState.scale; vx = savedState.vx; vy = savedState.vy;
         apply();
     }
+
+    // обновление содержимого/конфигурации без перезагрузки страницы:
+    // сохраняются и фокус, и текущий вид (зум/сдвиг)
+    window.addEventListener('message', function (ev) {
+        const msg = ev.data || {};
+        if (msg.type === 'ved.update') {
+            SRC = msg.text;
+            shapes = parseVed(SRC);
+            renderVed(shapes);
+        } else if (msg.type === 'ved.config') {
+            mode = msg.mode;
+            apply();
+        }
+    });
 })();
 </script>
 </body>

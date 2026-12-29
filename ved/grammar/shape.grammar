@@ -3,17 +3,23 @@ description: 'geometric shapes'
 
 inherit: generic
 
-// single point (right/up coords)
+// length: number with optional measurement unit ("10mm", "5mil", "3px")
+length : number unit.geometric?
+
+// single point (right/up coords): each coordinate may carry a unit
 point {
-    struct : x:number, y:number
-    tuple  : tuple<number[2]>
-    literal: number '@' number
+    struct : x:length, y:length
+    tuple  : tuple<length[2]>
+    literal: length '@' length
 }
 
 line (
     struct: from:point, to:point
     tuple : tuple<point[2]>
 )
+
+// полилиния: две и более точек (через пробел или запятую)
+pline : [point{2,}]
 
 circle ( center: point, radius: number )
 
@@ -38,7 +44,7 @@ layer {
 // rotation angle (ccw)
 angle : number<-360..+360>
 
-shape : point | line | circle {
+shape : point | line | pline | circle {
     layer: ?layer
     color: ?color
     lw: ?line_width

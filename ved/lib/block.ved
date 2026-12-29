@@ -24,8 +24,11 @@ attr {
 block {
     orig: point             // local coordiante system origin
     bbox: rect              // bounding box
+    default_unit: ?unit.geometric  // default measurement unit for coords/sizes
     attr: ?map<name,attr>   // arbitrary attributes
     sub: ?[block]           // subblocks
     port: ?[port]           // ports
     ?[shape]                // block geometry
 }
+
+sample: resistor

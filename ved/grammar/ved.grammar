@@ -5,10 +5,22 @@ inherit: generic,shape
 
 expr : scalar | var
 
-// отрисовать образец описанный внутри одного из .ved файлов
-sample : 'sample' ':' id
+// отрисовать образец блока, определённый внутри одного из .ved файлов;
+// вариант графики задаётся через '/': "block/variant" (иначе — по умолчанию)
+sample : 'sample' ':' id ('/' id)?
+// список образцов (в т.ч. многострочный) с позиционированием
+sample_list : 'sample' ':' '[' sample_entry* ']'
+sample_entry : id ('/' id)? ('x' ':' expr)? ('y' ':' expr)?
+
+// варианты графики блока: набор именованных геометрий + вариант по умолчанию
+variant {
+    alt: id ':' '[' shape* ']'    // одна/несколько фигур (одна/несколько строк)
+    layer: 'layer' ':' id         // слой по умолчанию для последующих фигур
+    default: 'default' ':' id
+}
 
 // extend with Smalltalk-like syntax
+// точка-литерал "unit@unit": координаты — длины (число + необязательная единица)
 point {
-    literal: number '@' number
+    literal: length '@' length
 }

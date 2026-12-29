@@ -53,6 +53,8 @@ class VedSplit {
         /** ключи панелей, закрываемых намеренно (вместе с редактором) */
         this.intentional = new Set();
         this.disposed = false;
+        /** защита от рекурсии при взаимной активации парных табов */
+        this.pairing = false;
         /** последний текст каждого документа (для перерисовки) */
         this.texts = new Map();
         /** ключ панели -> абсолютный путь документа */
@@ -69,7 +71,11 @@ class VedSplit {
             vscode.workspace.onDidCloseTextDocument((doc) => this.close(doc)),
             vscode.workspace.onDidChangeConfiguration((e) => {
                 if (e.affectsConfiguration('ved.grid.mode')) this.redraw();
-            })
+            }),
+            // активация вкладки редактора -> раскрыть парную вкладку рендера
+            vscode.window.onDidChangeActiveTextEditor((ed) =>
+                this.onActiveEditor(ed)
+            )
         );
         // наблюдение за .ved-файлами на диске: изменение файла библиотеки
         // (в т.ч. не открытого в редакторе) перерисовывает зависящие рендеры
@@ -129,8 +135,39 @@ class VedSplit {
             }
         }, null, this.subscriptions);
         panel.onDidDispose(() => this.onDispose(key));
+        // активация вкладки рендера -> раскрыть парную вкладку редактора
+        panel.onDidChangeViewState((e) => this.onViewState(key, e.webviewPanel));
         this.panels.set(key, panel);
         return panel;
+    }
+
+    /**
+     * активирована вкладка текстового редактора .ved: раскрыть парную вкладку
+     * рендера в правой колонке (без перехвата фокуса — preserveFocus), чтобы
+     * в обоих наборах вкладок отображался один и тот же документ.
+     */
+    onActiveEditor(ed) {
+        if (this.pairing) return;
+        if (!ed || !VedEditor.isVed(ed.document)) return;
+        const key = ed.document.uri.toString();
+        const panel = this.panels.get(key);
+        if (!panel || panel.active) return;
+        this.pairing = true;
+        panel.reveal(COL.render, true);
+        setTimeout(() => { this.pairing = false; }, 0);
+    }
+
+    /**
+     * активирована вкладка рендера: раскрыть парную вкладку редактора в левой
+     * колонке (preserveFocus — фокус остаётся в окне рендера).
+     */
+    onViewState(key, panel) {
+        if (this.pairing || !panel.active) return;
+        const doc = VedEditor.find(key);
+        if (!doc) return;
+        this.pairing = true;
+        new VedEditor(doc).show(COL.editor);
+        setTimeout(() => { this.pairing = false; }, 0);
     }
 
     /**

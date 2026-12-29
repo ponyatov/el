@@ -6,7 +6,7 @@ block_comment: r'/\*.*\*/'
 comment : line_comment | block_comment
 
 id      : r'[_a-zA-Z][_a-zA-Z]+'
-number  : r'\d+(\.\d+)?[eE][-+]?\d+'
+number  : r'\d+(\.\d+)?([eE][-+]?\d+)?'
 string  : r'\".*\"' | r"\'.*\'" + interpolation
 regex   : 'r' string
 

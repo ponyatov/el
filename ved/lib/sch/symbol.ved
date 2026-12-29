@@ -2,23 +2,24 @@ description: 'schematic symbol'
 
 inher: block
 
+attr : block.attr {
+    layer: text
+    visible: false
+}
+
 refdes : attr {
     name: r'[A-Z]+[0-9]+'
     layer: text
     visible: true
 }
 
-attr : block.attr {
-    layer: text
-    visible: false
-}
-
 symbol : block {
-    refdes: ?string // reference designator
-    value: ?scalar  // optional value
-    model: ?string  // component model name
+    refdes: ?string     // reference designator
+    value: ?scalar      // optional value
+    model: ?string      // component model names
+    default_unit: mil   // for coordinates and sizess
 }
 
-pin : port {
+pin : port
 
-}
+sample: resistor

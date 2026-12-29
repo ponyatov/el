@@ -63,7 +63,9 @@ function renderHtml(text, gridMode, library) {
           width="200000" height="200000" fill="url(#dots)"/>
     <rect id="grid-drawing" class="grid" x="-100000" y="-100000"
           width="200000" height="200000" fill="url(#mm10)"/>
-    <g id="drawing" class="drawing"></g>
+    <!-- система координат: +Y направлена вверх (математическая), поэтому
+         группа отрисовки отражена по Y (scale(1,-1)) -->
+    <g id="drawing" class="drawing" transform="scale(1,-1)"></g>
     <g id="crosshair" class="crosshair">
         <line id="cross-v" x1="0" y1="0" x2="0" y2="0"/>
         <line id="cross-h" x1="0" y1="0" x2="0" y2="0"/>
@@ -279,20 +281,39 @@ function renderHtml(text, gridMode, library) {
     }
 
     function isPt(v) { return v && typeof v === 'object' && typeof v.x === 'number' && typeof v.y === 'number'; }
-    function num(v) { if (typeof v !== 'number') throw new Error('ожидалось число'); return v; }
-    function pt(v) { if (isPt(v)) return v; if (typeof v === 'number') return { x: v, y: v }; throw new Error('ожидалась точка'); }
-    function lwMM(v) { if (v && v.kind === 'length') return v.mm; if (typeof v === 'number') return v / MM_PX; return null; }
-    function addVal(a, b) { if (isPt(a) || isPt(b)) { const A = pt(a), B = pt(b); return { x: A.x + B.x, y: A.y + B.y }; } return a + b; }
-    function subVal(a, b) { if (isPt(a) || isPt(b)) { const A = pt(a), B = pt(b); return { x: A.x - B.x, y: A.y - B.y }; } return a - b; }
-    function mulVal(a, b) { if (isPt(a)) { const n = num(b); return { x: a.x * n, y: a.y * n }; } if (isPt(b)) { const n = num(a); return { x: b.x * n, y: b.y * n }; } return a * b; }
-    function divVal(a, b) { if (isPt(a)) { const n = num(b); return { x: a.x / n, y: a.y / n }; } return a / b; }
+    function isLen(v) { return v && typeof v === 'object' && v.kind === 'length'; }
+    // числовое значение величины: число либо длина (мм)
+    function num(v) { if (isLen(v)) return v.mm; if (typeof v !== 'number') throw new Error('ожидалось число'); return v; }
+    function v2n(v) { return isLen(v) ? v.mm : v; }
+    // точка: point / число (обе координаты равны, с единицей по умолчанию) /
+    // длина с единицей (x=y=мм)
+    function pt(v, defUnit) {
+        if (isPt(v)) return v;
+        if (typeof v === 'number') { const n = defUnit ? v * defUnit : v; return { x: n, y: n }; }
+        if (isLen(v)) return { x: v.mm, y: v.mm };
+        throw new Error('ожидалась точка');
+    }
+    // ширина линии: длина (мм) либо число (единица по умолчанию, иначе px)
+    function lwMM(v, defUnit) {
+        if (isLen(v)) return v.mm;
+        if (typeof v === 'number') return defUnit ? v * defUnit : v / MM_PX;
+        return null;
+    }
+    function addVal(a, b) { if (isPt(a) || isPt(b)) { const A = pt(a), B = pt(b); return { x: A.x + B.x, y: A.y + B.y }; } return v2n(a) + v2n(b); }
+    function subVal(a, b) { if (isPt(a) || isPt(b)) { const A = pt(a), B = pt(b); return { x: A.x - B.x, y: A.y - B.y }; } return v2n(a) - v2n(b); }
+    function mulVal(a, b) { if (isPt(a)) { const n = num(b); return { x: a.x * n, y: a.y * n }; } if (isPt(b)) { const n = num(a); return { x: b.x * n, y: b.y * n }; } return v2n(a) * v2n(b); }
+    function divVal(a, b) { if (isPt(a)) { const n = num(b); return { x: a.x / n, y: a.y / n }; } return v2n(a) / v2n(b); }
 
     function tokenize(s) {
-        return s.match(/#[0-9a-fA-F]{3,4}(?![0-9a-fA-F])|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?|[A-Za-z_]\\w*|@|[+\\-*/()]/g) || [];
+        // число с необязательным суффиксом-единицей ("300mil", "10mm") — единый
+        // токен: единица «приклеена» к числу и не является отдельным идентификатором
+        return s.match(/#[0-9a-fA-F]{3,4}(?![0-9a-fA-F])|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?[A-Za-z]*|[A-Za-z_]\\w*|@|[+\\-*/()]/g) || [];
     }
 
-    // вычислить выражение: числа, точки x@y, + - * /, pi/e, переменные
-    function evaluate(tokens, env) {
+    // вычислить выражение: числа, точки x@y, + - * /, pi/e, переменные.
+    // defUnit — единица по умолчанию (мм на 1 единицу) для безразмерных координат
+    function evaluate(tokens, env, defUnit) {
+        const du = defUnit || null;
         let i = 0;
         const peek = () => tokens[i];
         const next = () => tokens[i++];
@@ -301,19 +322,33 @@ function renderHtml(text, gridMode, library) {
             const t = next();
             if (t === undefined) throw new Error('неожиданный конец выражения');
             if (t === '(') { const v = expr(); expect(')'); return v; }
-            if (t === '-') { const v = primary(); if (typeof v !== 'number') throw new Error('унарный минус только для чисел'); return -v; }
+            if (t === '-') { const v = primary(); if (isLen(v)) return { kind: 'length', mm: -v.mm }; if (typeof v !== 'number') throw new Error('унарный минус только для чисел'); return -v; }
             if (t === '+') return primary();
             if (t[0] === '#') { const c = parseColor(t); if (c) return c; throw new Error('неверный цвет: ' + t); }
             if (t[0] === '"' || t[0] === "'") return t.slice(1, -1);
-            if (/^\\d/.test(t)) return parseFloat(t);
+            // число, возможно с единицей ("300mil", "10mm"): явная единица ->
+            // длина (мм); число без единицы -> безразмерное число (для координат
+            // и размеров применяется единица по умолчанию блока: coord/len)
+            if (/^\\d/.test(t)) {
+                const l = parseLength(t);
+                if (l) return l;
+                if (/[A-Za-z]/.test(t)) throw new Error('неизвестная единица: ' + t);
+                return parseFloat(t);
+            }
             if (t === 'pi') return Math.PI;
             if (t === 'e') return Math.E;
             if (t in env) return env[t];
             throw new Error('неизвестный идентификатор: ' + t);
         }
+        // координата точки: явная длина -> мм; число -> единица по умолчанию du
+        function coord(v) {
+            if (isLen(v)) return v.mm;
+            if (typeof v === 'number') return du ? v * du : v;
+            throw new Error('ожидалась координата');
+        }
         function point() {
             let a = primary();
-            while (peek() === '@') { next(); a = { x: num(a), y: num(primary()) }; }
+            while (peek() === '@') { next(); a = { x: coord(a), y: coord(primary()) }; }
             return a;
         }
         function mul() {
@@ -337,16 +372,54 @@ function renderHtml(text, gridMode, library) {
         return v;
     }
 
-    // значение аргумента: цвет, длина, либо выражение
-    function evalValue(s, env) {
+    // значение аргумента: цвет, длина, либо выражение (с единицей по умолчанию)
+    function evalValue(s, env, defUnit) {
         const str = String(s).trim();
         const c = parseColor(str); if (c) return c;
         const l = parseLength(str); if (l) return l;
-        return evaluate(tokenize(str), env);
+        return evaluate(tokenize(str), env, defUnit);
+    }
+
+    // разбить строку на элементы по разделителям верхнего уровня (напр. запятая
+    // или пробел), не трогая вложенные скобки и строки в кавычках
+    function splitTopLevel(str, seps) {
+        const out = [];
+        const s = String(str);
+        let buf = '';
+        let depth = 0;
+        for (let i = 0; i < s.length; i++) {
+            const c = s[i];
+            if (c === '"' || c === "'") {
+                const q = c;
+                buf += c;
+                i++;
+                while (i < s.length) {
+                    buf += s[i];
+                    if (s[i] === '\\\\' && i + 1 < s.length) { buf += s[i + 1]; i += 2; continue; }
+                    if (s[i] === q) { i++; break; }
+                    i++;
+                }
+                continue;
+            }
+            if (c === '[' || c === '(' || c === '{') { depth++; buf += c; continue; }
+            if (c === ']' || c === ')' || c === '}') { depth--; buf += c; continue; }
+            if (depth === 0 && seps.indexOf(c) >= 0) {
+                const t = buf.trim();
+                buf = '';
+                if (t) out.push(t);
+                continue;
+            }
+            buf += c;
+        }
+        const t = buf.trim();
+        if (t) out.push(t);
+        return out;
     }
 
     // аргументы: "name: value" (struct) и/или позиционные через запятую (tuple).
     // Позиционная часть — всё до первого "name:" (например "line p1, p2 color: #f00").
+    // Скобочная форма "[ p1 p2 ... ]" задаёт позиционные аргументы списком
+    // (в т.ч. в несколько строк), напр. "pline [ p1 p2 p3 ]".
     function parseArgs(s) {
         const re = /([A-Za-z_]\\w*)\\s*:/g;
         const marks = [];
@@ -362,20 +435,23 @@ function renderHtml(text, gridMode, library) {
                 named[marks[k].name] = s.slice(vs, ve).trim();
             }
         }
-        const positional = leading.split(',').map((x) => x.trim()).filter((x) => x.length);
+        leading = leading.trim();
+        const bm = /^\\[([\\s\\S]*)\\]$/.exec(leading);
+        const positional = bm ? splitTopLevel(bm[1], ',\\t\\n ')
+                              : splitTopLevel(leading, ',');
         return { named: named, positional: positional };
     }
 
-    const SHAPE_TYPES = { point: 1, line: 1, circle: 1, rect: 1, pin: 1, layer: 1 };
+    const SHAPE_TYPES = { point: 1, line: 1, pline: 1, circle: 1, rect: 1, pin: 1, layer: 1 };
 
-    // длина: число (мм) либо значение с единицей (length) -> мм
-    function len(v) {
-        if (v && v.kind === 'length') return v.mm;
-        if (typeof v === 'number') return v;
+    // длина: значение с единицей (мм) либо число (единица по умолчанию, иначе мм)
+    function len(v, defUnit) {
+        if (isLen(v)) return v.mm;
+        if (typeof v === 'number') return defUnit ? v * defUnit : v;
         throw new Error('ожидалась длина или число');
     }
 
-    function buildShape(type, args, env) {
+    function buildShape(type, args, env, defUnit) {
         const a = {};
         for (const k in args.named) {
             const raw = String(args.named[k]).trim();
@@ -384,60 +460,150 @@ function renderHtml(text, gridMode, library) {
             if (k === 'align') { a[k] = raw; continue; }
             // layer — ссылка на слой: переменная (draw) либо имя слоя (ports)
             if (k === 'layer') {
-                a[k] = /^['"]/.test(raw) ? evalValue(raw, env)
+                a[k] = /^['"]/.test(raw) ? evalValue(raw, env, defUnit)
                                          : ((raw in env) ? env[raw] : raw);
                 continue;
             }
-            a[k] = evalValue(args.named[k], env);
+            a[k] = evalValue(args.named[k], env, defUnit);
         }
-        const p = args.positional.map((x) => evalValue(x, env));
+        // позиционная часть как одно выражение; для pline она — список точек,
+        // поэтому вычисляется отдельно в своём case (иначе "лишние токены")
+        const p = (type === 'pline') ? [] : args.positional.map((x) => evalValue(x, env, defUnit));
         // необязательные атрибуты shape { color, lw, layer, rot }
         const attrs = (sh) => {
             if (a.color) sh.color = a.color;
-            if (a.lw != null) sh.lw = lwMM(a.lw);
+            if (a.lw != null) sh.lw = lwMM(a.lw, defUnit);
             if (a.layer) sh.layer = (typeof a.layer === 'string' && env[a.layer]) ? env[a.layer] : a.layer;
             if (a.rot != null) sh.rot = num(a.rot);   // угол поворота, градусы (ccw)
             return sh;
         };
         switch (type) {
             case 'point':
-                return attrs(p.length ? { kind: 'point', x: num(p[0]), y: num(p[1]) }
-                                      : { kind: 'point', x: num(a.x), y: num(a.y) });
+                return attrs(p.length ? { kind: 'point', x: len(p[0], defUnit), y: len(p[1], defUnit) }
+                                      : { kind: 'point', x: len(a.x, defUnit), y: len(a.y, defUnit) });
             case 'line':
-                return attrs(p.length ? { kind: 'line', from: pt(p[0]), to: pt(p[1]) }
-                                      : { kind: 'line', from: pt(a.from), to: pt(a.to) });
+                return attrs(p.length ? { kind: 'line', from: pt(p[0], defUnit), to: pt(p[1], defUnit) }
+                                      : { kind: 'line', from: pt(a.from, defUnit), to: pt(a.to, defUnit) });
             case 'circle':
-                return attrs(p.length ? { kind: 'circle', center: pt(p[0]), radius: len(p[1]) }
-                                      : { kind: 'circle', center: pt(a.center || a.at), radius: len(a.radius) });
+                return attrs(p.length ? { kind: 'circle', center: pt(p[0], defUnit), radius: len(p[1], defUnit) }
+                                      : { kind: 'circle', center: pt(a.center || a.at, defUnit), radius: len(a.radius, defUnit) });
             case 'rect': {
                 // прямоугольник: "rect w: h: [at:] [align:center|corner]"
-                const w = len(a.w), h = len(a.h);
-                const c = a.at ? pt(a.at) : (a.center ? pt(a.center) : { x: 0, y: 0 });
+                const w = len(a.w, defUnit), h = len(a.h, defUnit);
+                const c = a.at ? pt(a.at, defUnit) : (a.center ? pt(a.center, defUnit) : { x: 0, y: 0 });
                 const centered = (a.align === undefined) || (a.align === 'center');
                 const x0 = centered ? c.x - w / 2 : c.x;
                 const y0 = centered ? c.y - h / 2 : c.y;
-                return rectLines(x0, y0, w, h, null).map(attrs);
+                return attrs({ kind: 'rect', x: x0, y: y0, w: w, h: h });
             }
             case 'pin': {
                 // вывод/порт символа: маркер-точка (позиция из tuple или pos:/at:/x:,y:)
-                const pos = p.length ? pt(p[0])
-                                     : (a.pos ? pt(a.pos) : (a.at ? pt(a.at) : { x: num(a.x), y: num(a.y) }));
+                const pos = p.length ? pt(p[0], defUnit)
+                                     : (a.pos ? pt(a.pos, defUnit) : (a.at ? pt(a.at, defUnit) : { x: len(a.x, defUnit), y: len(a.y, defUnit) }));
                 return attrs({ kind: 'point', x: pos.x, y: pos.y });
             }
+            case 'pline': {
+                // полилиния: последовательность точек через пробел или запятую,
+                // напр. "pline -200@0 -150@2mm" либо "pline p1, p2, p3"
+                const pts = [];
+                for (const chunk of args.positional)
+                    for (const tok of String(chunk).split(/\\s+/))
+                        if (tok) pts.push(pt(evalValue(tok, env, defUnit), defUnit));
+                return attrs({ kind: 'pline', points: pts });
+            }
             case 'layer':
-                return { kind: 'layer', name: a.name, color: a.color || null, lw: lwMM(a.lw) };
+                return { kind: 'layer', name: a.name, color: a.color || null, lw: lwMM(a.lw, defUnit) };
             default:
                 throw new Error('неизвестный тип: ' + type);
         }
     }
 
-    // прямоугольник из четырёх линий (для образцов графики)
-    function rectLines(x, y, w, h, layer) {
-        const p = [{ x: x, y: y }, { x: x + w, y: y },
-                   { x: x + w, y: y + h }, { x: x, y: y + h }];
+    // индекс ']', закрывающей объемлющий вариант '[' (глубина начинается с 1).
+    // Учитывает вложенные скобки фигур ("pline [ ... ]") и строки в кавычках.
+    function findVariantClose(body) {
+        let depth = 1;
+        const s = String(body);
+        for (let i = 0; i < s.length; i++) {
+            const c = s[i];
+            if (c === '"' || c === "'") {
+                const q = c;
+                i++;
+                while (i < s.length) {
+                    if (s[i] === '\\\\') { i += 2; continue; }
+                    if (s[i] === q) break;
+                    i++;
+                }
+                continue;
+            }
+            if (c === '[') depth++;
+            else if (c === ']') { depth--; if (depth === 0) return i; }
+        }
+        return -1;
+    }
+
+    // разбить текст со списком фигур на отдельные спецификации. Разделители —
+    // запятая и перевод строки на верхнем уровне вложенности; скобки фигур
+    // ("pline [ p1 p2 ]") и строки в кавычках разделителями не являются, поэтому
+    // многострочная запись фигуры остаётся одной спецификацией. Новая фигура
+    // начинается с имени типа фигуры, иначе фрагмент дополняет предыдущую
+    // спецификацию (позиционные аргументы tuple, напр. "line p1, p2").
+    function splitShapeSpecs(str) {
+        const specs = [];
+        const push = (t) => {
+            const m = /^([A-Za-z_]\\w*)/.exec(t);
+            if (m && SHAPE_TYPES[m[1]] && specs.length) specs.push(t);
+            else if (!specs.length) specs.push(t);
+            else specs[specs.length - 1] += ', ' + t;
+        };
+        const s = String(str);
+        let buf = '';
+        let depth = 0;
+        for (let i = 0; i < s.length; i++) {
+            const c = s[i];
+            if (c === '"' || c === "'") {
+                const q = c;
+                buf += c;
+                i++;
+                while (i < s.length) {
+                    buf += s[i];
+                    if (s[i] === '\\\\' && i + 1 < s.length) { buf += s[i + 1]; i += 2; continue; }
+                    if (s[i] === q) { i++; break; }
+                    i++;
+                }
+                continue;
+            }
+            if (c === '[') { depth++; buf += c; continue; }
+            if (c === ']') { depth--; buf += c; continue; }
+            if (depth === 0 && (c === ',' || c === '\\n')) {
+                const t = buf.trim();
+                buf = '';
+                if (t) push(t);
+                continue;
+            }
+            buf += c;
+        }
+        const t = buf.trim();
+        if (t) push(t);
+        return specs;
+    }
+
+    // фигуры варианта: одна или несколько строк с фигурами (в т.ч. списком в
+    // одной строке). Строка "layer:<name>" задаёт слой по умолчанию для
+    // последующих фигур варианта (аналог общей геометрии блока).
+    function parseVariantShapes(lines, env, defUnit) {
         const out = [];
-        for (let i = 0; i < 4; i++) {
-            out.push({ kind: 'line', from: p[i], to: p[(i + 1) % 4], layer: layer });
+        let layer = null;
+        for (const spec of splitShapeSpecs(lines.join('\\n'))) {
+            const lm = /^layer\\s*:\\s*([A-Za-z_]\\w*)\\s*$/.exec(spec);
+            if (lm) { layer = env[lm[1]] || lm[1]; continue; }
+            const cm = /^([A-Za-z_]\\w*)\\s*([\\s\\S]*)$/.exec(spec);
+            let sh = null;
+            if (cm && SHAPE_TYPES[cm[1]]) sh = buildShape(cm[1], parseArgs(cm[2]), env, defUnit);
+            else { const v = evalValue(spec, env, defUnit); if (v && v.kind) sh = v; }
+            if (sh && sh.kind !== 'layer') {
+                if (layer != null && sh.layer == null) sh.layer = layer;
+                out.push(sh);
+            }
         }
         return out;
     }
@@ -453,11 +619,39 @@ function renderHtml(text, gridMode, library) {
     // - фигуры внутри блоков "name : type { ... }" / "name { ... }" — геометрия
     //   блока, рисуется только по директиве "sample: <name>";
     // - директива "sample: <name>" добавляет в рисунок геометрию блока <name>.
-    function parseSource(src, env, blocks, lib) {
+    function parseSource(src, env, blocks, lib, units, variants) {
+        units = units || {};        // блок -> единица по умолчанию (default_unit)
+        variants = variants || {};  // блок -> варианты графики (variant { ... })
         const shapes = [];
         const stack = [];       // стек открытых блоков (вложенность)
-        let sample = null;      // имя образца из директивы "sample:"
+        const vstack = [];      // стек открытых variant-блоков (внутри блока)
+        let sampleList = null;  // накопление многострочного списка "sample: [ ... ]"
+        let varList = null;     // накопление многострочного варианта "name: [ ... ]"
         let inBlock = false;    // внутри блочного комментария /* ... */
+        // добавить директиву "sample:" — образец блока, возможно с вариантом
+        // ("name" либо "name/variant") и смещением позиции ("x:.."/"y:..")
+        function addSample(spec) {
+            if (lib) return;
+            const toks = String(spec).trim().split(/[\\s,]+/).filter((t) => t.length);
+            if (!toks.length) return;
+            const nm = /^([A-Za-z_]\\w*)(?:[./]([A-Za-z_]\\w*))?$/.exec(toks[0]);
+            if (!nm) return;
+            // смещения позиции берут единицу образца (default_unit блока),
+            // иначе — единицу текущего контекста; явная единица ("y:300mil") важнее
+            const bu = units[nm[1]] || (stack.length ? units[stack[stack.length - 1]] : null);
+            const du = bu ? toMM(1, bu) : null;
+            const sample = { kind: 'sample', name: nm[1], variant: nm[2] || null, x: 0, y: 0 };
+            for (let i = 1; i < toks.length; i++) {
+                const om = /^([xy])\\s*:\\s*(.+)$/.exec(toks[i]);
+                if (!om) continue;
+                let v = evalValue(om[2], env, du);
+                // безразмерное число -> единица блока (явная единица "y:300mil" важнее)
+                if (typeof v === 'number' && du) v = v * du;
+                sample[om[1]] = num(v);
+            }
+            const target = stack.length ? blocks[stack[stack.length - 1]] : shapes;
+            target.push(sample);
+        }
         for (let ln of String(src).split(/\\r?\\n/)) {
             // комментарии: '//' до конца строки и блочный '/* ... */'.
             // '#' использовать запрещено — он зарезервирован под цвет #RGB/#RGBA
@@ -477,19 +671,91 @@ function renderHtml(text, gridMode, library) {
             ln = ln.trim();
             if (!ln) continue;
             try {
+                // накопление многострочного списка образцов "sample: [ ... ]"
+                // (запись на строку: "name[/variant] [x:..] [y:..]")
+                if (sampleList) {
+                    const e = ln.indexOf(']');
+                    if (e < 0) { sampleList.push(ln); continue; }
+                    sampleList.push(ln.slice(0, e));
+                    for (const n of sampleList.join('\\n').split(/[,\\n]/)) if (n.trim()) addSample(n);
+                    sampleList = null;
+                    continue;
+                }
+                // вариант графики блока: "variant { ... }"
+                if (/^variant\\s*\\{\\s*$/.test(ln) && stack.length) {
+                    const blk = stack[stack.length - 1];
+                    vstack.push(blk);
+                    if (!variants[blk]) variants[blk] = { default: null, shapes: {} };
+                    continue;
+                }
                 // открытие блока: "name : type {" либо "name {"
                 const bm = /^([A-Za-z_]\\w*)\\s*(?::\\s*([A-Za-z_]\\w*))?\\s*\\{\\s*$/.exec(ln);
                 if (bm) {
                     // новое определение блока перекрывает библиотечное
                     blocks[bm[1]] = [];
+                    delete variants[bm[1]];
+                    // единица по умолчанию наследуется от базового типа (: symbol)
+                    // либо от включающего блока; default_unit: переопределяет ниже
+                    const parent = stack.length ? units[stack[stack.length - 1]] : null;
+                    const base = bm[2] ? units[bm[2]] : null;
+                    units[bm[1]] = base || parent || null;
                     stack.push(bm[1]);
                     continue;
                 }
-                // закрытие блока: "}"
-                if (/^\\}\\s*;?\\s*$/.test(ln)) { stack.pop(); continue; }
-                // директива "sample: <name>" — отрисовать геометрию блока <name>
-                const sm = /^sample\\s*:\\s*([A-Za-z_]\\w*)\\s*$/.exec(ln);
-                if (sm) { sample = sm[1]; continue; }
+                // закрытие блока или варианта: "}"
+                if (/^\\}\\s*;?\\s*$/.test(ln)) { (vstack.length ? vstack : stack).pop(); continue; }
+                // внутри variant: "name: [shape, ...]" и "default: name"
+                if (vstack.length) {
+                    const blk = vstack[vstack.length - 1];
+                    const u = units[blk];
+                    const du = u ? toMM(1, u) : null;
+                    // накопление многострочного варианта "name: [ ... ]":
+                    // закрывающая ']' ищется по балансу скобок (вложенные скобки
+                    // фигур, напр. "pline [ ... ]", вариант не закрывают)
+                    if (varList) {
+                        varList.lines.push(ln);
+                        const body = varList.lines.join('\\n');
+                        const close = findVariantClose(body);
+                        if (close < 0) continue;
+                        variants[blk].shapes[varList.name] = parseVariantShapes([body.slice(0, close)], env, du);
+                        varList = null;
+                        continue;
+                    }
+                    const dm = /^default\\s*:\\s*([A-Za-z_]\\w*)\\s*$/.exec(ln);
+                    if (dm) { variants[blk].default = dm[1]; continue; }
+                    const vm = /^([A-Za-z_]\\w*)\\s*:\\s*\\[([\\s\\S]*)$/.exec(ln);
+                    if (vm) {
+                        const close = findVariantClose(vm[2]);
+                        if (close >= 0)
+                            variants[blk].shapes[vm[1]] = parseVariantShapes([vm[2].slice(0, close)], env, du);
+                        else
+                            varList = { name: vm[1], lines: vm[2].trim() ? [vm[2]] : [] };
+                        continue;
+                    }
+                    continue;   // прочие строки внутри variant игнорируются
+                }
+                // директива "sample: <name>[/<variant>]" либо список "sample: [ ... ]"
+                // вставляет геометрию блока в текущую позицию рисунка
+                const sm = /^sample\\s*:\\s*([\\s\\S]*)$/.exec(ln);
+                if (sm) {
+                    let body = sm[1].trim();
+                    if (body.charAt(0) === '[') {
+                        body = body.slice(1);
+                        const e = body.indexOf(']');
+                        if (e < 0) sampleList = [body];
+                        else for (const n of body.slice(0, e).split(',')) if (n.trim()) addSample(n);
+                    } else {
+                        addSample(body);
+                    }
+                    continue;
+                }
+                // единица по умолчанию для координат и размеров текущего блока
+                // (default_unit: mil) — применяется к безразмерным числам
+                const dum = /^default_unit\\s*:\\s*([A-Za-z_]\\w*)\\s*$/.exec(ln);
+                if (dum) {
+                    if (stack.length) units[stack[stack.length - 1]] = dum[1];
+                    continue;
+                }
                 // метаданные/поля вида "key: value" (description:, inherit:, ...) —
                 // не геометрия и не выражение: пропускаем
                 const km = /^([A-Za-z_]\\w*)\\s*:\\s*([\\s\\S]*)$/.exec(ln);
@@ -498,14 +764,17 @@ function renderHtml(text, gridMode, library) {
                 const am = /^([A-Za-z_]\\w*)\\s*=\\s*([\\s\\S]+)$/.exec(ln);
                 if (am) { name = am[1]; rest = am[2].trim(); }
                 const cm = /^([A-Za-z_]\\w*)\\s*([\\s\\S]*)$/.exec(rest);
+                // единица по умолчанию активного блока -> мм на 1 единицу
+                const curUnit = stack.length ? units[stack[stack.length - 1]] : null;
+                const defUnit = curUnit ? toMM(1, curUnit) : null;
                 if (cm && SHAPE_TYPES[cm[1]]) {
-                    const value = buildShape(cm[1], parseArgs(cm[2]), env);
+                    const value = buildShape(cm[1], parseArgs(cm[2]), env, defUnit);
                     if (name) env[name] = value;
                     const list = Array.isArray(value) ? value : [value];
                     const target = stack.length ? blocks[stack[stack.length - 1]] : shapes;
                     for (const sh of list) if (sh && sh.kind !== 'layer') target.push(sh);
                 } else {
-                    const value = evalValue(rest, env);
+                    const value = evalValue(rest, env, defUnit);
                     if (name) env[name] = value;
                 }
             } catch (err) {
@@ -513,13 +782,52 @@ function renderHtml(text, gridMode, library) {
                 if (!lib) console.warn('ved: ' + ln + ' — ' + err.message);
             }
         }
-        // образец: геометрия блока (своего или из библиотеки) — только для документа
-        if (sample && !lib) {
-            const geom = blocks[sample];
-            if (geom) shapes.push.apply(shapes, geom);
-            else console.warn('ved: образец не найден: ' + sample);
+        // образцы: развернуть геометрию блоков НА МЕСТЕ их директив,
+        // сохраняя порядок спецификации примитивов в .ved
+        return lib ? shapes : resolveSamples(shapes, blocks, variants, 0);
+    }
+
+    // смещение фигуры на (dx, dy) в мм (позиционирование образцов в рисунке)
+    function translateShape(s, dx, dy) {
+        if (!dx && !dy) return s;
+        const t = Object.assign({}, s);
+        if (s.kind === 'line') {
+            t.from = { x: s.from.x + dx, y: s.from.y + dy };
+            t.to = { x: s.to.x + dx, y: s.to.y + dy };
+        } else if (s.kind === 'pline') {
+            t.points = s.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        } else if (s.kind === 'circle') {
+            t.center = { x: s.center.x + dx, y: s.center.y + dy };
+        } else if (s.kind === 'rect' || s.kind === 'point') {
+            t.x = s.x + dx; t.y = s.y + dy;
         }
-        return shapes;
+        return t;
+    }
+
+    // замена плейсхолдеров { kind: 'sample', name } на геометрию блока name
+    // (рекурсивно: блоки могут сами содержать директивы sample:)
+    function resolveSamples(list, blocks, variants, depth) {
+        if (depth > 32) return list;    // защита от циклических ссылок
+        const out = [];
+        for (const s of list) {
+            if (s && s.kind === 'sample') {
+                const geom = blocks[s.name] || [];
+                const vinfo = variants[s.name];
+                const vname = s.variant || (vinfo ? vinfo.default : null);
+                const vshapes = (vname && vinfo && vinfo.shapes[vname]) ? vinfo.shapes[vname] : [];
+                if (s.variant && !(vinfo && vinfo.shapes[s.variant]))
+                    console.warn('ved: вариант не найден: ' + s.name + '/' + s.variant);
+                let resolved = [];
+                if (geom.length || vshapes.length)
+                    resolved = resolveSamples(geom.concat(vshapes), blocks, variants, depth + 1);
+                else console.warn('ved: образец не найден: ' + s.name);
+                if (s.x || s.y) resolved = resolved.map((sh) => translateShape(sh, s.x || 0, s.y || 0));
+                out.push.apply(out, resolved);
+            } else {
+                out.push(s);
+            }
+        }
+        return out;
     }
 
     // разбор документа с кросс-файловыми ссылками: сначала библиотека
@@ -531,9 +839,11 @@ function renderHtml(text, gridMode, library) {
     function parseVed(src) {
         const env = {};
         const blocks = {};
-        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true);
-        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true);
-        return parseSource(src, env, blocks, false);
+        const units = {};    // блок -> единица по умолчанию (default_unit)
+        const variants = {}; // блок -> варианты графики (variant { ... })
+        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true, units, variants);
+        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true, units, variants);
+        return parseSource(src, env, blocks, false, units, variants);
     }
 
     // стиль фигуры: цвет и толщина с учётом слоя
@@ -550,9 +860,11 @@ function renderHtml(text, gridMode, library) {
         return { stroke: stroke, width: width };
     }
 
-    // опорная точка поворота: начало линии / центр окружности / сама точка
+    // опорная точка поворота: начало линии / первая точка полилинии /
+    // центр окружности / сама точка
     function anchorOf(s) {
         if (s.kind === 'line') return s.from;
+        if (s.kind === 'pline') return s.points[0] || { x: 0, y: 0 };
         if (s.kind === 'circle') return s.center;
         return { x: s.x, y: s.y };
     }
@@ -569,6 +881,25 @@ function renderHtml(text, gridMode, library) {
                 el.setAttribute('x2', s.to.x);   el.setAttribute('y2', s.to.y);
                 el.setAttribute('fill', 'none');
                 el.setAttribute('stroke', st.stroke);
+                // закруглённые концы линий
+                el.setAttribute('stroke-linecap', 'round');
+                el.setAttribute('stroke-linejoin', 'round');
+            } else if (s.kind === 'pline') {
+                el = document.createElementNS(NS, 'polyline');
+                el.setAttribute('points', s.points.map((p) => p.x + ',' + p.y).join(' '));
+                el.setAttribute('fill', 'none');
+                el.setAttribute('stroke', st.stroke);
+                el.setAttribute('stroke-linecap', 'round');
+                el.setAttribute('stroke-linejoin', 'round');
+            } else if (s.kind === 'rect') {
+                el = document.createElementNS(NS, 'rect');
+                el.setAttribute('x', s.x); el.setAttribute('y', s.y);
+                el.setAttribute('width', s.w); el.setAttribute('height', s.h);
+                el.setAttribute('fill', 'none');
+                el.setAttribute('stroke', st.stroke);
+                // закруглённые углы прямоугольника
+                el.setAttribute('stroke-linecap', 'round');
+                el.setAttribute('stroke-linejoin', 'round');
             } else if (s.kind === 'circle') {
                 el = document.createElementNS(NS, 'circle');
                 el.setAttribute('cx', s.center.x); el.setAttribute('cy', s.center.y);
@@ -586,10 +917,10 @@ function renderHtml(text, gridMode, library) {
                 el.setAttribute('stroke-width', st.width);
                 if (s.rot) {   // поворот вокруг опорной точки фигуры
                     const o = anchorOf(s);
-                    // в SVG положительный угол — по часовой (ось Y вниз),
-                    // поэтому для «ccw» берём угол с обратным знаком
+                    // ось +Y направлена вверх (группа отражена), поэтому
+                    // положительный угол SVG совпадает с ccw — знак сохраняется
                     el.setAttribute('transform',
-                        'rotate(' + (-s.rot) + ' ' + o.x + ' ' + o.y + ')');
+                        'rotate(' + s.rot + ' ' + o.x + ' ' + o.y + ')');
                 }
                 drawing.appendChild(el);
             }
@@ -602,6 +933,8 @@ function renderHtml(text, gridMode, library) {
         for (const s of shapes) {
             let pts = [];
             if (s.kind === 'line') pts = [s.from, s.to];
+            else if (s.kind === 'pline') pts = s.points;
+            else if (s.kind === 'rect') pts = [{ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y + s.h }];
             else if (s.kind === 'circle') pts = [{ x: s.center.x - s.radius, y: s.center.y - s.radius },
                                                  { x: s.center.x + s.radius, y: s.center.y + s.radius }];
             else if (s.kind === 'point') pts = [s];
@@ -617,8 +950,10 @@ function renderHtml(text, gridMode, library) {
         const sx = r.width / (maxx - minx), sy = r.height / (maxy - miny);
         scale = clamp(Math.min(sx, sy), MIN, MAX);
         const vw = r.width / scale, vh = r.height / scale;
+        // ось +Y направлена вверх: #drawing отражена по Y, поэтому bbox в
+        // координатах отрисовки = [minx..maxx] × [-maxy..-miny]
         vx = (minx + maxx) / 2 - vw / 2;
-        vy = (miny + maxy) / 2 - vh / 2;
+        vy = -(miny + maxy) / 2 - vh / 2;
         apply();
     }
 

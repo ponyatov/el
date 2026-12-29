@@ -52,7 +52,10 @@
             "patterns": [
                 {
                     "name": "constant.numeric.ved",
-                    "match": "\\b-?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?\\b"
+                    "match": "\\b-?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?([pnumkKMG]?(?:mil|in|m|px|Ohm|A|V|W|F|H|s|C|K))?\\b",
+                    "captures": {
+                        "1": { "name": "keyword.other.unit.ved" }
+                    }
                 }
             ]
         },
@@ -60,7 +63,7 @@
             "patterns": [
                 {
                     "name": "keyword.other.unit.ved",
-                    "match": "\\b(?:px|mil|in|m)\\b"
+                    "match": "[pnumkKMG]?(?:mil|in|m|px|Ohm|A|V|W|F|H|s|C|K)\\b"
                 }
             ]
         },
@@ -76,7 +79,7 @@
             "patterns": [
                 {
                     "name": "entity.name.type.ved",
-                    "match": "\\b(?:point|line|circle|layer)\\b"
+                    "match": "\\b(?:point|line|pline|circle|rect|pin|layer)\\b"
                 }
             ]
         },
@@ -84,7 +87,7 @@
             "patterns": [
                 {
                     "name": "keyword.control.ved",
-                    "match": "\\bsample\\b"
+                    "match": "\\b(?:sample|variant)\\b"
                 }
             ]
         },

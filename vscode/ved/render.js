@@ -5,11 +5,15 @@
  * HTML панели рендера: сетка привязки во всё окно + интерактив (зум, хоткеи).
  * @param {string} text исходный текст документа ved
  * @param {string} gridMode режим сетки по умолчанию: schematic | drawing
+ * @param {string[]} [library] исходники .ved-библиотеки (общие слои/блоки):
+ *   разбираются ДО документа, поэтому `layer:` и `sample:` разрешаются через
+ *   другие .ved-файлы (кросс-файловые ссылки)
  * @returns {string} HTML-документ для vscode.WebviewPanel.webview.html
  */
-function renderHtml(text, gridMode) {
+function renderHtml(text, gridMode, library) {
     const mode = JSON.stringify(gridMode);
     const src = JSON.stringify(text || '').replace(/</g, '\\u003c');
+    const lib = JSON.stringify(library || []).replace(/</g, '\\u003c');
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -90,10 +94,12 @@ function renderHtml(text, gridMode) {
     })();
     const ZOOM1 = MM_PX;    // масштаб 1:1 — 1 mm сетки занимает ровно 1 mm на экране
     let SRC = ${src};       // исходный текст документа ved
+    const LIB = ${lib};     // исходники .ved-библиотеки (кросс-файловые ссылки)
     let mode = ${mode};
     let scale = 4;          // пикселей на миллиметр (зум)
     let vx = -20, vy = -20; // левый верхний угол viewBox, мм
     let px = null, py = null; // последняя позиция курсора (пикселей, относительно канваса)
+    let focused = document.hasFocus(); // фокус ввода в окне рендера
 
     function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
@@ -104,9 +110,10 @@ function renderHtml(text, gridMode) {
         return Math.round(v / s) * s;
     }
 
-    // глобальный перекрестье-курсор: бесконечные линии, привязанные к сетке
+    // глобальный перекрестье-курсор: бесконечные линии, привязанные к сетке.
+    // Виден только при активном фокусе ввода и известной позиции курсора.
     function drawCrosshair() {
-        if (px === null) { crosshair.classList.remove('on'); return; }
+        if (!focused || px === null) { crosshair.classList.remove('on'); return; }
         const r = svg.getBoundingClientRect();
         if (!r.width || !r.height) return;
         const vw = r.width / scale, vh = r.height / scale;
@@ -162,9 +169,13 @@ function renderHtml(text, gridMode) {
     }, { passive: false });
 
     // хоткеи по физическим клавишам (event.code) — не зависят от раскладки en/ru.
-    // Обработчик на самом канвасе: срабатывает только когда фокус в окне рендера
-    // (клик по канвасу), а не при работе в текстовом редакторе слева.
-    svg.addEventListener('keydown', function (e) {
+    // Обработчик на window webview (у панели рендера собственное окно, отличное
+    // от текстового редактора слева): срабатывает, когда фокус находится в окне
+    // рендера, и не перехватывается при наборе текста в редакторе.
+    // Привязка к svg ненадёжна: первый клик уходит на фокусировку iframe
+    // webview, и keydown до самого канваса может не доходить.
+    window.addEventListener('keydown', function (e) {
+        if (!focused) return;   // хоткеи только при активном фокусе
         switch (e.code) {
             case 'KeyG':
                 mode = (mode === 'schematic') ? 'drawing' : 'schematic';
@@ -181,6 +192,20 @@ function renderHtml(text, gridMode) {
                 break;
         }
     });
+
+    // активация фокуса ввода при наведении системного курсора на окно рендера:
+    // при перемещении мыши поверх канваса webview получает фокус, и тогда
+    // становятся доступны перекрестье и хоткеи.
+    svg.addEventListener('mouseenter', function () {
+        window.focus();
+        svg.focus();
+        // попросить расширение сфокусировать саму панель webview: фокус ввода
+        // в webview нельзя надёжно захватить из iframe одним window.focus()
+        if (vscodeApi) vscodeApi.postMessage({ type: 'ved.focus' });
+    });
+    // отслеживание фокуса webview: перекрестье видно только при активном фокусе
+    window.addEventListener('focus', function () { focused = true; drawCrosshair(); });
+    window.addEventListener('blur', function () { focused = false; crosshair.classList.remove('on'); });
 
     // курсор-перекрестье: слежение за мышью + привязка к сетке
     svg.addEventListener('mousemove', function (e) {
@@ -204,6 +229,8 @@ function renderHtml(text, gridMode) {
             e.preventDefault();
             return;
         }
+        // передать фокус webview целиком и канвасу (для отслеживания клавиш)
+        window.focus();
         svg.focus();
     });
 
@@ -211,15 +238,18 @@ function renderHtml(text, gridMode) {
     const NS = 'http://www.w3.org/2000/svg';
     const drawing = document.getElementById('drawing');
 
-    // единицы длины -> мм (px зависит от физического разрешения экрана)
+    // единицы длины -> мм (px зависит от физического разрешения экрана).
+    // линейные единицы (unit.linear) с десятичными приставками СИ (unit/suffix):
+    // "mm" = m(meter) + m(milli) = 1 mm, "mil"/"in"/"m" — базовые единицы.
+    const LINEAR_MM = { mil: 0.0254, in: 25.4, m: 1000 };
+    const UNIT_SUFFIX = { p: 1e-12, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
     function toMM(v, unit) {
-        switch (unit) {
-            case 'px':  return v / MM_PX;
-            case 'mil': return v * 0.0254;
-            case 'in':  return v * 25.4;
-            case 'm':   return v * 1000;
-            default:    return v;
-        }
+        if (unit === 'px') return v / MM_PX;
+        if (LINEAR_MM[unit] != null) return v * LINEAR_MM[unit];
+        const base = LINEAR_MM[unit.slice(0, -1)];
+        const sfx = UNIT_SUFFIX[unit.slice(-1)];
+        if (base != null && sfx != null) return v * base * sfx;
+        return null;
     }
 
     // цвет #RGB / #RGBA: 2 бита на канал (R2G2B2A2)
@@ -232,11 +262,14 @@ function renderHtml(text, gridMode) {
         return { kind: 'color', r: c(h[0]), g: c(h[1]), b: c(h[2]), a: a };
     }
 
-    // длина с единицей: "<number><unit>", unit = px|mil|in|m
+    // длина с единицей: "<number><unit>", unit = px|mil|in|m + приставки СИ
+    // (напр. "10mm" — 10 миллиметров, "5mil", "1in")
     function parseLength(s) {
-        const m = /^([0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?\\d+)?)\\s*(px|mil|in|m)$/.exec(s.trim());
+        const m = /^([0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?\\d+)?)\\s*([a-zA-Z]+)$/.exec(s.trim());
         if (!m) return null;
-        return { kind: 'length', mm: toMM(parseFloat(m[1]), m[2]) };
+        const mm = toMM(parseFloat(m[1]), m[2]);
+        if (mm == null) return null;
+        return { kind: 'length', mm: mm };
     }
 
     function isPt(v) { return v && typeof v === 'object' && typeof v.x === 'number' && typeof v.y === 'number'; }
@@ -327,42 +360,97 @@ function renderHtml(text, gridMode) {
         return { named: named, positional: positional };
     }
 
-    const SHAPE_TYPES = { point: 1, line: 1, circle: 1, layer: 1 };
+    const SHAPE_TYPES = { point: 1, line: 1, circle: 1, rect: 1, pin: 1, layer: 1 };
+
+    // длина: число (мм) либо значение с единицей (length) -> мм
+    function len(v) {
+        if (v && v.kind === 'length') return v.mm;
+        if (typeof v === 'number') return v;
+        throw new Error('ожидалась длина или число');
+    }
 
     function buildShape(type, args, env) {
         const a = {};
-        for (const k in args.named) a[k] = evalValue(args.named[k], env);
+        for (const k in args.named) {
+            const raw = String(args.named[k]).trim();
+            // align — атрибут-ключевое слово (center/corner), не выражение:
+            // без этого "center" трактуется как неизвестный идентификатор
+            if (k === 'align') { a[k] = raw; continue; }
+            // layer — ссылка на слой: переменная (draw) либо имя слоя (ports)
+            if (k === 'layer') {
+                a[k] = /^['"]/.test(raw) ? evalValue(raw, env)
+                                         : ((raw in env) ? env[raw] : raw);
+                continue;
+            }
+            a[k] = evalValue(args.named[k], env);
+        }
         const p = args.positional.map((x) => evalValue(x, env));
-        let shape;
+        // необязательные атрибуты shape { color, lw, layer, rot }
+        const attrs = (sh) => {
+            if (a.color) sh.color = a.color;
+            if (a.lw != null) sh.lw = lwMM(a.lw);
+            if (a.layer) sh.layer = (typeof a.layer === 'string' && env[a.layer]) ? env[a.layer] : a.layer;
+            if (a.rot != null) sh.rot = num(a.rot);   // угол поворота, градусы (ccw)
+            return sh;
+        };
         switch (type) {
             case 'point':
-                shape = p.length ? { kind: 'point', x: num(p[0]), y: num(p[1]) }
-                                 : { kind: 'point', x: num(a.x), y: num(a.y) };
-                break;
+                return attrs(p.length ? { kind: 'point', x: num(p[0]), y: num(p[1]) }
+                                      : { kind: 'point', x: num(a.x), y: num(a.y) });
             case 'line':
-                shape = p.length ? { kind: 'line', from: pt(p[0]), to: pt(p[1]) }
-                                 : { kind: 'line', from: pt(a.from), to: pt(a.to) };
-                break;
+                return attrs(p.length ? { kind: 'line', from: pt(p[0]), to: pt(p[1]) }
+                                      : { kind: 'line', from: pt(a.from), to: pt(a.to) });
             case 'circle':
-                shape = p.length ? { kind: 'circle', center: pt(p[0]), radius: num(p[1]) }
-                                 : { kind: 'circle', center: pt(a.center || a.at), radius: num(a.radius) };
-                break;
+                return attrs(p.length ? { kind: 'circle', center: pt(p[0]), radius: len(p[1]) }
+                                      : { kind: 'circle', center: pt(a.center || a.at), radius: len(a.radius) });
+            case 'rect': {
+                // прямоугольник: "rect w: h: [at:] [align:center|corner]"
+                const w = len(a.w), h = len(a.h);
+                const c = a.at ? pt(a.at) : (a.center ? pt(a.center) : { x: 0, y: 0 });
+                const centered = (a.align === undefined) || (a.align === 'center');
+                const x0 = centered ? c.x - w / 2 : c.x;
+                const y0 = centered ? c.y - h / 2 : c.y;
+                return rectLines(x0, y0, w, h, null).map(attrs);
+            }
+            case 'pin': {
+                // вывод/порт символа: маркер-точка (позиция из tuple или pos:/at:/x:,y:)
+                const pos = p.length ? pt(p[0])
+                                     : (a.pos ? pt(a.pos) : (a.at ? pt(a.at) : { x: num(a.x), y: num(a.y) }));
+                return attrs({ kind: 'point', x: pos.x, y: pos.y });
+            }
             case 'layer':
                 return { kind: 'layer', name: a.name, color: a.color || null, lw: lwMM(a.lw) };
             default:
                 throw new Error('неизвестный тип: ' + type);
         }
-        // необязательные атрибуты shape { color, lw, layer, rot }
-        if (a.color) shape.color = a.color;
-        if (a.lw != null) shape.lw = lwMM(a.lw);
-        if (a.layer) shape.layer = (typeof a.layer === 'string' && env[a.layer]) ? env[a.layer] : a.layer;
-        if (a.rot != null) shape.rot = num(a.rot);   // угол поворота, градусы (ccw)
-        return shape;
     }
 
-    function parseVed(src) {
-        const env = {};
+    // прямоугольник из четырёх линий (для образцов графики)
+    function rectLines(x, y, w, h, layer) {
+        const p = [{ x: x, y: y }, { x: x + w, y: y },
+                   { x: x + w, y: y + h }, { x: x, y: y + h }];
+        const out = [];
+        for (let i = 0; i < 4; i++) {
+            out.push({ kind: 'line', from: p[i], to: p[(i + 1) % 4], layer: layer });
+        }
+        return out;
+    }
+
+    // Образцы графики НЕ встроены в код: директива "sample: <name>"
+    // отрисовывает геометрию блока <name>, определённого в самом .ved-файле.
+
+    // разбор одного исходника ved в общие env (переменные: слои и т.п.) и
+    // blocks (геометрия блоков). Возвращает фигуры верхнего уровня; при lib=true
+    // результат (рисунок) не используется — библиотека даёт только определения.
+    //
+    // - фигуры верхнего уровня идут в основной рисунок;
+    // - фигуры внутри блоков "name : type { ... }" / "name { ... }" — геометрия
+    //   блока, рисуется только по директиве "sample: <name>";
+    // - директива "sample: <name>" добавляет в рисунок геометрию блока <name>.
+    function parseSource(src, env, blocks, lib) {
         const shapes = [];
+        const stack = [];       // стек открытых блоков (вложенность)
+        let sample = null;      // имя образца из директивы "sample:"
         let inBlock = false;    // внутри блочного комментария /* ... */
         for (let ln of String(src).split(/\\r?\\n/)) {
             // комментарии: '//' до конца строки и блочный '/* ... */'.
@@ -383,6 +471,22 @@ function renderHtml(text, gridMode) {
             ln = ln.trim();
             if (!ln) continue;
             try {
+                // открытие блока: "name : type {" либо "name {"
+                const bm = /^([A-Za-z_]\\w*)\\s*(?::\\s*([A-Za-z_]\\w*))?\\s*\\{\\s*$/.exec(ln);
+                if (bm) {
+                    if (!blocks[bm[1]]) blocks[bm[1]] = [];
+                    stack.push(bm[1]);
+                    continue;
+                }
+                // закрытие блока: "}"
+                if (/^\\}\\s*;?\\s*$/.test(ln)) { stack.pop(); continue; }
+                // директива "sample: <name>" — отрисовать геометрию блока <name>
+                const sm = /^sample\\s*:\\s*([A-Za-z_]\\w*)\\s*$/.exec(ln);
+                if (sm) { sample = sm[1]; continue; }
+                // метаданные/поля вида "key: value" (description:, inherit:, ...) —
+                // не геометрия и не выражение: пропускаем
+                const km = /^([A-Za-z_]\\w*)\\s*:\\s*([\\s\\S]*)$/.exec(ln);
+                if (km && !SHAPE_TYPES[km[1]]) continue;
                 let name = null, rest = ln;
                 const am = /^([A-Za-z_]\\w*)\\s*=\\s*([\\s\\S]+)$/.exec(ln);
                 if (am) { name = am[1]; rest = am[2].trim(); }
@@ -390,7 +494,9 @@ function renderHtml(text, gridMode) {
                 if (cm && SHAPE_TYPES[cm[1]]) {
                     const value = buildShape(cm[1], parseArgs(cm[2]), env);
                     if (name) env[name] = value;
-                    if (value.kind !== 'layer') shapes.push(value);
+                    const list = Array.isArray(value) ? value : [value];
+                    const target = stack.length ? blocks[stack[stack.length - 1]] : shapes;
+                    for (const sh of list) if (sh && sh.kind !== 'layer') target.push(sh);
                 } else {
                     const value = evalValue(rest, env);
                     if (name) env[name] = value;
@@ -399,7 +505,23 @@ function renderHtml(text, gridMode) {
                 console.warn('ved: ' + ln + ' — ' + err.message);
             }
         }
+        // образец: геометрия блока (своего или из библиотеки) — только для документа
+        if (sample && !lib) {
+            const geom = blocks[sample];
+            if (geom) shapes.push.apply(shapes, geom);
+            else console.warn('ved: образец не найден: ' + sample);
+        }
         return shapes;
+    }
+
+    // разбор документа с кросс-файловыми ссылками: сначала библиотека
+    // (общие слои/блоки из других .ved-файлов), затем сам документ
+    // (его определения перекрывают библиотечные)
+    function parseVed(src) {
+        const env = {};
+        const blocks = {};
+        for (const libSrc of LIB) parseSource(libSrc, env, blocks, true);
+        return parseSource(src, env, blocks, false);
     }
 
     // стиль фигуры: цвет и толщина с учётом слоя

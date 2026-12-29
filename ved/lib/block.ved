@@ -10,6 +10,7 @@ pin {
 port : pin {
     pos: point      // position relative to block orig
     name: ?string
+    connected: bool { if connected lw=2px else lw=5px }
 }
 
 // attribute

@@ -10,6 +10,7 @@
         { "include": "#unit" },
         { "include": "#constant" },
         { "include": "#shape" },
+        { "include": "#directive" },
         { "include": "#field" },
         { "include": "#operator" }
     ],
@@ -76,6 +77,14 @@
                 {
                     "name": "entity.name.type.ved",
                     "match": "\\b(?:point|line|circle|layer)\\b"
+                }
+            ]
+        },
+        "directive": {
+            "patterns": [
+                {
+                    "name": "keyword.control.ved",
+                    "match": "\\bsample\\b"
                 }
             ]
         },

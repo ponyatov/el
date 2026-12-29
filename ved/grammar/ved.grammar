@@ -5,6 +5,9 @@ inherit: generic,shape
 
 expr : scalar | var
 
+// отрисовать образец описанный внутри одного из .ved файлов
+sample : 'sample' ':' id
+
 // extend with Smalltalk-like syntax
 point {
     literal: number '@' number

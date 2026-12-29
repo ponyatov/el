@@ -15,7 +15,9 @@ const MSG = {
     /** новый текст документа: { type: 'ved.update', text } */
     update: 'ved.update',
     /** смена режима сетки: { type: 'ved.config', mode } */
-    config: 'ved.config'
+    config: 'ved.config',
+    /** запрос фокуса панели при наведении курсора: { type: 'ved.focus' } */
+    focus: 'ved.focus'
 };
 
 /**
@@ -68,6 +70,11 @@ class VedSplit {
         const text = editor.text();
         this.texts.set(key, text);
         panel.webview.html = renderHtml(text, VedEditor.gridMode());
+        // фокус панели рендера при наведении курсора (сообщение из render.js):
+        // перекрестье и хоткеи работают только при активном фокусе webview
+        panel.webview.onDidReceiveMessage((msg) => {
+            if (msg && msg.type === MSG.focus) panel.reveal(undefined, false);
+        }, null, this.subscriptions);
         panel.onDidDispose(() => this.onDispose(key));
         this.panels.set(key, panel);
         return panel;

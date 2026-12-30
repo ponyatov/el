@@ -1,5 +1,5 @@
 .PHONY: install update ref gz
-install: ref gz ref qucs
+install: ref gz ref python qucs
 	$(MAKE) update
 update:
 	sudo apt update

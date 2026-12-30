@@ -2,12 +2,6 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "type": "bcx",
-            "request": "launch",
-            "name": "bcx: linux host",
-            "program": "${workspaceFolder}/bin/${workspaceFolderBasename}"
-        },
-        {
             "type": "cppdbg",
             "request": "launch",
             "name": "bcx: runtime (C++)",
@@ -24,6 +18,15 @@
                     "text": "-enable-pretty-printing",
                     "ignoreFailures": true
                 }
+            ]
+        },
+        {
+            "type": "extensionHost",
+            "request": "launch",
+            "name": "ved: extension host",
+            "args": [
+                "--extensionDevelopmentPath=${workspaceFolder}/vscode/ved",
+                "${workspaceFolder}/ved"
             ]
         }
     ]

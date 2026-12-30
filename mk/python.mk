@@ -1,0 +1,5 @@
+python: bin/python3
+bin/python3 bin/pip3:
+	python3 -m venv .
+	bin/pip3 install -U    pip
+	bin/pip3 install -U -r requirements.txt

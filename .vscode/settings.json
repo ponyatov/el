@@ -96,5 +96,8 @@
             "env": {
             "MSYSTEM": "UCRT64",
             "CHERE_INVOKING": "1",
-    }}}
+    }
+}
+},
+"python-envs.defaultEnvManager": "ms-python.python:system"
 }

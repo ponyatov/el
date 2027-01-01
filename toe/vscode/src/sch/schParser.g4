@@ -116,17 +116,17 @@ visible : INT ;
 wires : OPEN_WIRES wire* CLOSE_WIRES ;
 
 // строка проводника разбирается на поля (модель sch.m:
-// Wires[ <x1 y1 x2 y2 label labelx labely unknown start_voltage
+// Wires[ <x1 y1 x2 y2 label labelx labely shift start_voltage
 //           (color line_width)?> ]):
 //   x1,y1,x2,y2   — координаты концов (coord);
 //   label         — метка цепи (string);
 //   labelx,labely — координаты отрисовки метки (coord);
-//   unknown       — резервное поле;
+//   shift         — расстояние точки привязки метки вдоль линии (coord);
 //   start_voltage — начальное напряжение (string<number>);
 //   color,line_width — необязательные цвет (0|#RGB) и толщина линии (int)
 wire
     : WLT x1=WINT y1=WINT x2=WINT y2=WINT label=WSTRING
-      labelx=WINT labely=WINT unknown=WINT start_voltage=WSTRING
+      labelx=WINT labely=WINT shift=WINT start_voltage=WSTRING
       color? line_width? WGT
     ;
 

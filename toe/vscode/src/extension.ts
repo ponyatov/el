@@ -584,6 +584,10 @@ export interface SchWire {
   labelX?: number;
   /** координата Y отрисовки метки (labely), единицы схемы; задана при метке */
   labelY?: number;
+  /** расстояние точки привязки метки (shift) вдоль линии, единицы схемы */
+  shift?: number;
+  /** начальное напряжение цепи (start_voltage), напр. "0" */
+  startVoltage?: string;
   /** цвет проводника (напр. '#ff0000'); не задан — цвет по умолчанию (0) */
   color?: string;
   /** толщина линии проводника; задаётся только вместе с цветом */
@@ -655,6 +659,16 @@ function wireFromContext(ctx: WireContext): SchWire | undefined {
       wire.labelY = labelY;
     }
   }
+  // расстояние точки привязки метки вдоль линии (shift); 0 — без смещения
+  const shift = Number(ctx._shift.text);
+  if (Number.isFinite(shift) && shift !== 0) {
+    wire.shift = shift;
+  }
+  // начальное напряжение цепи (start_voltage)
+  const startVoltage = stripQuotes(ctx._start_voltage.text ?? '');
+  if (startVoltage) {
+    wire.startVoltage = startVoltage;
+  }
   // цвет: 0 — по умолчанию (атрибут не задаётся), #RGB — заданный
   const color = ctx.color()?.WCOLOR();
   if (color) {
@@ -692,7 +706,7 @@ function parseWireText(text: string): SchWire | undefined {
     y2: coords[3],
     label,
   };
-  // поля: [x1 y1 x2 y2 label labelx labely unknown start_voltage color line_width]
+  // поля: [x1 y1 x2 y2 label labelx labely shift start_voltage color line_width]
   // координаты отрисовки метки (labelx,labely) — задаются при наличии метки
   if (label && label !== '""') {
     const labelX = Number(tokens[5]);
@@ -703,6 +717,18 @@ function parseWireText(text: string): SchWire | undefined {
     if (Number.isFinite(labelY)) {
       wire.labelY = labelY;
     }
+  }
+  // расстояние точки привязки метки вдоль линии (shift); 0 — без смещения
+  if (tokens[7] !== undefined) {
+    const shift = Number(tokens[7]);
+    if (Number.isFinite(shift) && shift !== 0) {
+      wire.shift = shift;
+    }
+  }
+  // начальное напряжение цепи (start_voltage)
+  const startVoltage = tokens[8] ?? '';
+  if (startVoltage) {
+    wire.startVoltage = startVoltage;
   }
   const color = tokens[9];
   if (color && color !== '0') {

@@ -186,6 +186,12 @@ function schematicViewHtml(webview: vscode.Webview): string {
   var WIRE_WIDTH = 2;
   var WIRE_LABEL_COLOR = '#808080';
   var WIRE_LABEL_SIZE = 10;           // размер метки проводника, CSS px
+  // отладочная отрисовка метки: красное подчёркивание, точка привязки на
+  // проводнике и соединительная линия (всё красное, толщина 1 CSS px)
+  var LABEL_ANCHOR_COLOR = '#ff0000';  // цвет подчёркивания/точки/линии привязки
+  var LABEL_UNDERLINE_WIDTH = 1;       // толщина подчёркивания, CSS px
+  var LABEL_UNDERLINE_GAP = 2;         // зазор текст-подчёркивание, CSS px
+  var LABEL_ANCHOR_RADIUS = 2;         // радиус красной точки привязки, CSS px
 
   var svg = document.getElementById('schematic');
   var viewport = document.getElementById('viewport');
@@ -276,7 +282,8 @@ function schematicViewHtml(webview: vscode.Webview): string {
       extend(x2, y2);
 
       if (wire.label) {
-        // метка цепи рисуется в своих координатах (labelx,labely) из .sch;
+        // метка цепи рисуется в своих координатах (labelx,labely) из .sch —
+        // это координаты листа (единицы схемы), поэтому применяются напрямую;
         // если они не заданы — по середине провода
         var lx = (wire.labelX !== undefined)
           ? wire.labelX * COORD
@@ -284,15 +291,79 @@ function schematicViewHtml(webview: vscode.Webview): string {
         var ly = (wire.labelY !== undefined)
           ? wire.labelY * COORD
           : (y1 + y2) / 2 - WIRE_LABEL_SIZE / 3;
+
+        // текст метки: (labelx,labely) задают ВЕРХНЮЮ границу текста, а его
+        // высота отсчитывается вниз (в сторону +Y, экранная СК). В SVG же
+        // атрибут y — это базовая линия (baseline), поэтому прижимаем текст к
+        // ly сверху через dominant-baseline: hanging.
         var label = document.createElementNS(SVGNS, 'text');
         label.setAttribute('x', String(lx));
         label.setAttribute('y', String(ly));
+        label.setAttribute('dominant-baseline', 'hanging');
         label.setAttribute('fill', WIRE_LABEL_COLOR);
         label.setAttribute('font-size', String(WIRE_LABEL_SIZE));
         label.setAttribute('vector-effect', 'non-scaling-stroke');
         label.textContent = wire.label;
         content.appendChild(label);
+
+        // габариты текста метки: измеряем; при недоступности — оценка.
+        // высота отсчитывается вниз от ly (в сторону +Y).
+        var labelWidth = 0;
+        var labelHeight = WIRE_LABEL_SIZE;
+        try {
+          var bbox = label.getBBox();
+          labelWidth = bbox.width;
+          if (bbox.height > 0) {
+            labelHeight = bbox.height;
+          }
+        } catch (err) {
+          labelWidth = 0;
+        }
+        if (!(labelWidth > 0)) {
+          labelWidth = wire.label.length * WIRE_LABEL_SIZE * 0.6;
+        }
+
+        // подчёркивание метки: красная линия 1px под текстом, ниже его высоты
+        var uy = ly + labelHeight + LABEL_UNDERLINE_GAP;
+        var ux1 = lx;
+        var ux2 = lx + labelWidth;
+        var underline = document.createElementNS(SVGNS, 'line');
+        underline.setAttribute('x1', String(ux1));
+        underline.setAttribute('y1', String(uy));
+        underline.setAttribute('x2', String(ux2));
+        underline.setAttribute('y2', String(uy));
+        underline.setAttribute('stroke', LABEL_ANCHOR_COLOR);
+        underline.setAttribute('stroke-width', String(LABEL_UNDERLINE_WIDTH));
+        underline.setAttribute('vector-effect', 'non-scaling-stroke');
+        content.appendChild(underline);
+
+        // точка привязки метки: начало линии проводника (x1, y1)
+        var ax = x1, ay = y1;
+
+        // соединительная линия: от точки привязки на линии к ближайшей точке
+        // подчёркивания метки
+        var connect = document.createElementNS(SVGNS, 'line');
+        connect.setAttribute('x1', String(ax));
+        connect.setAttribute('y1', String(ay));
+        connect.setAttribute('x2', String(clamp(ax, ux1, ux2)));
+        connect.setAttribute('y2', String(uy));
+        connect.setAttribute('stroke', LABEL_ANCHOR_COLOR);
+        connect.setAttribute('stroke-width', String(LABEL_UNDERLINE_WIDTH));
+        connect.setAttribute('vector-effect', 'non-scaling-stroke');
+        content.appendChild(connect);
+
+        // красная точка в точке привязки метки на линии
+        var anchor = document.createElementNS(SVGNS, 'circle');
+        anchor.setAttribute('cx', String(ax));
+        anchor.setAttribute('cy', String(ay));
+        anchor.setAttribute('r', String(LABEL_ANCHOR_RADIUS));
+        anchor.setAttribute('fill', LABEL_ANCHOR_COLOR);
+        anchor.setAttribute('vector-effect', 'non-scaling-stroke');
+        content.appendChild(anchor);
+
         extend(lx, ly);
+        extend(ux2, uy);
+        extend(ax, ay);
       }
     }
     if (isFinite(minX)) {

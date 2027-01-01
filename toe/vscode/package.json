@@ -1,7 +1,8 @@
 {
-  "name": "toe-helper",
-  "displayName": "TOE Helper",
-  "description": "Минимальное расширение VS Code на TypeScript",
+  "name": "toe",
+  "displayName": "Qucs/SPICE",
+  "description": "Теоретические основы электротехники",
+  "icon": "./logo.png",
   "version": "0.0.1",
   "publisher": "dponyatov",
   "engines": {
@@ -10,24 +11,55 @@
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onLanguage:sch"
+  ],
   "main": "./out/extension.js",
   "contributes": {
+    "languages": [
+      {
+        "id": "sch",
+        "aliases": [
+          "Qucs-S Schematic",
+          "sch"
+        ],
+        "extensions": [
+          ".sch"
+        ],
+        "configuration": "./syntax/language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "sch",
+        "scopeName": "source.sch",
+        "path": "./syntax/sch.tmLanguage.json"
+      }
+    ],
     "commands": [
       {
         "command": "toeHelper.helloWorld",
         "title": "TOE: Hello World"
+      },
+      {
+        "command": "toeHelper.checkSyntax",
+        "title": "TOE: Check .sch syntax"
       }
     ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
+    "antlr": "antlr4ts -visitor -o . src/sch/sch.g4",
+    "compile": "npm run antlr && tsc -p ./",
     "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "antlr4ts": "^0.5.0-alpha.4"
   },
   "devDependencies": {
     "@types/node": "^18.0.0",
     "@types/vscode": "^1.75.0",
+    "antlr4ts-cli": "^0.5.0-alpha.4",
     "typescript": "^5.3.0"
   }
 }

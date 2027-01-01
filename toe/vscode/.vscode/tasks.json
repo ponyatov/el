@@ -3,6 +3,13 @@
   "tasks": [
     {
       "type": "npm",
+      "script": "antlr",
+      "label": "antlr: generate parser",
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "type": "npm",
       "script": "watch",
       "problemMatcher": "$tsc-watch",
       "isBackground": true,

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f6fb2"/>
+      <stop offset="1" stop-color="#0b2e4a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- rounded tile: Qucs-S blue -->
+  <rect x="2" y="2" width="60" height="60" rx="12" ry="12"
+        fill="url(#bg)" stroke="#082033" stroke-width="1"/>
+
+  <!-- schematic wire: resistor branch (Qucs reference) -->
+  <line x1="9" y1="24" x2="18" y2="24" stroke="#eaf2fb"
+        stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="46" y1="24" x2="55" y2="24" stroke="#eaf2fb"
+        stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- resistor zigzag -->
+  <polyline points="18,24 20.3,16 25,32 29.7,16 34.3,32 39,16 43.7,32 46,24"
+            fill="none" stroke="#ffb020" stroke-width="2.4"
+            stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- connection nodes -->
+  <circle cx="9" cy="24" r="2.4" fill="#eaf2fb"/>
+  <circle cx="55" cy="24" r="2.4" fill="#eaf2fb"/>
+
+  <!-- simulation sine wave (SPICE reference) -->
+  <path d="M9,44 C13,36 17,36 21,44 C25,52 29,52 33,44 C37,36 41,36 45,44 C49,52 53,52 55,44"
+        fill="none" stroke="#57d0ff" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

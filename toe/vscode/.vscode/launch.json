@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run Extension",
+      "name": "toe",
       "type": "extensionHost",
       "request": "launch",
       "args": [

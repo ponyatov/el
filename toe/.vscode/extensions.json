@@ -7,6 +7,8 @@
         // formatters
         "esbenp.prettier-vscode",
         "foxundermoon.shell-format",
+        // parsers
+        "ncthbrt.antlr4",
         // Python
         "ms-python.python",
         "ms-python.autopep8",

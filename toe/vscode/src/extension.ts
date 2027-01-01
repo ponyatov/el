@@ -8,31 +8,41 @@ import {
 } from 'antlr4ts';
 import { schLexer } from './sch/schLexer';
 import { schParser } from './sch/schParser';
+import { cirLexer } from './cir/cirLexer';
+import { cirParser } from './cir/cirParser';
 
-/** Идентификатор языка из package.json (contributes.languages). */
+/** Идентификаторы языков из package.json (contributes.languages). */
 const SCH_LANGUAGE = 'sch';
+const CIR_LANGUAGE = 'cir';
 /** Источник диагностик, отображаемый в панели Problems. */
-const DIAGNOSTIC_SOURCE = 'sch';
+const DIAGNOSTIC_SOURCE = 'toe';
 
 let diagnostics: vscode.DiagnosticCollection | undefined;
 
 /**
- * Вызывается при активации расширения (событие `onLanguage:sch`).
- * Регистрирует проверку синтаксиса `.sch`-файлов сгенерированным
- * ANTLR4-парсером из грамматики `src/sch/sch.g4`.
+ * Вызывается при активации расширения (события `onLanguage:sch` и
+ * `onLanguage:cir`). Регистрирует проверку синтаксиса `.sch`- и `.cir`-файлов
+ * сгенерированными ANTLR4-парсерами из грамматик `src/sch/sch.g4` и
+ * `src/cir/cir.g4`.
  */
 export function activate(context: vscode.ExtensionContext): void {
   diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   context.subscriptions.push(diagnostics);
 
   const validate = (document: vscode.TextDocument): void => {
-    if (document.languageId !== SCH_LANGUAGE || diagnostics === undefined) {
+    if (diagnostics === undefined) {
+      return;
+    }
+    if (
+      document.languageId !== SCH_LANGUAGE &&
+      document.languageId !== CIR_LANGUAGE
+    ) {
       return;
     }
     diagnostics.set(document.uri, parseDiagnostics(document));
   };
 
-  // проверить уже открытые .sch-документы
+  // проверить уже открытые .sch/.cir-документы
   vscode.workspace.textDocuments.forEach(validate);
 
   context.subscriptions.push(
@@ -50,6 +60,15 @@ export function activate(context: vscode.ExtensionContext): void {
       validate(editor.document);
       vscode.window.showInformationMessage('TOE: синтаксис .sch проверен');
     }),
+    vscode.commands.registerCommand('toeHelper.checkCirSyntax', () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showWarningMessage('TOE: нет активного редактора');
+        return;
+      }
+      validate(editor.document);
+      vscode.window.showInformationMessage('TOE: синтаксис .cir проверен');
+    }),
     vscode.commands.registerCommand('toeHelper.helloWorld', () => {
       const editor = vscode.window.activeTextEditor;
       const info = editor
@@ -59,16 +78,32 @@ export function activate(context: vscode.ExtensionContext): void {
       vscode.window.showInformationMessage(`Hello World из TOE Helper! ${info}`);
     })
   );
+
+  // панель Outline: дерево символов для .sch-файлов
+  context.subscriptions.push(
+    vscode.languages.registerDocumentSymbolProvider(
+      { language: SCH_LANGUAGE },
+      { provideDocumentSymbols: (document) => documentSymbols(document) }
+    )
+  );
+
+  // панель Outline: дерево символов для .cir-файлов
+  context.subscriptions.push(
+    vscode.languages.registerDocumentSymbolProvider(
+      { language: CIR_LANGUAGE },
+      { provideDocumentSymbols: (document) => cirDocumentSymbols(document) }
+    )
+  );
 }
 
 /**
- * Разбирает текст документа грамматикой `sch.g4` и возвращает найденные
- * синтаксические ошибки в виде диагностик VS Code.
+ * Создаёт слушатель ошибок ANTLR, преобразующий их в диагностики VS Code
+ * и добавляющий их в переданный массив `problems`.
  */
-function parseDiagnostics(document: vscode.TextDocument): vscode.Diagnostic[] {
-  const problems: vscode.Diagnostic[] = [];
-
-  const listener: ANTLRErrorListener<any> = {
+function makeErrorListener(
+  problems: vscode.Diagnostic[]
+): ANTLRErrorListener<any> {
+  return {
     syntaxError<T>(
       _recognizer: Recognizer<T, any>,
       offendingSymbol: T | undefined,
@@ -91,8 +126,31 @@ function parseDiagnostics(document: vscode.TextDocument): vscode.Diagnostic[] {
       problems.push(diagnostic);
     },
   };
+}
 
-  const lexer = new schLexer(CharStreams.fromString(document.getText()));
+/**
+ * Разбирает текст документа грамматикой соответствующего языка и возвращает
+ * найденные синтаксические ошибки в виде диагностик VS Code.
+ */
+function parseDiagnostics(document: vscode.TextDocument): vscode.Diagnostic[] {
+  const problems: vscode.Diagnostic[] = [];
+  const listener = makeErrorListener(problems);
+  const text = document.getText();
+
+  if (document.languageId === CIR_LANGUAGE) {
+    const lexer = new cirLexer(CharStreams.fromString(text));
+    const parser = new cirParser(new CommonTokenStream(lexer));
+
+    lexer.removeErrorListeners();
+    lexer.addErrorListener(listener);
+    parser.removeErrorListeners();
+    parser.addErrorListener(listener);
+
+    parser.netlist();
+    return problems;
+  }
+
+  const lexer = new schLexer(CharStreams.fromString(text));
   const parser = new schParser(new CommonTokenStream(lexer));
 
   lexer.removeErrorListeners();
@@ -103,6 +161,212 @@ function parseDiagnostics(document: vscode.TextDocument): vscode.Diagnostic[] {
   parser.schematic();
 
   return problems;
+}
+
+/** Вид символа в Outline для каждой секции .sch-файла. */
+const SECTION_KINDS: Record<string, vscode.SymbolKind> = {
+  Properties: vscode.SymbolKind.Namespace,
+  Symbol: vscode.SymbolKind.Class,
+  Components: vscode.SymbolKind.Class,
+  Wires: vscode.SymbolKind.Array,
+  Diagrams: vscode.SymbolKind.Object,
+  Paintings: vscode.SymbolKind.Object,
+};
+
+/**
+ * Строит дерево символов документа `.sch` для панели Outline:
+ * корень (файл) -> секции -> элементы (свойства, компоненты, провода).
+ */
+function documentSymbols(document: vscode.TextDocument): vscode.DocumentSymbol[] {
+  const lineCount = document.lineCount;
+  const text = (n: number): string =>
+    n >= 0 && n < lineCount ? document.lineAt(n).text : '';
+  const rangeOf = (start: number, end: number): vscode.Range =>
+    new vscode.Range(start, 0, end, text(end).length);
+  const lineRange = (n: number): vscode.Range => rangeOf(n, n);
+
+  const header = text(0).trim();
+  const version = /<Qucs Schematic ([^>]*)>/.exec(header)?.[1] ?? '';
+  const root = new vscode.DocumentSymbol(
+    'Qucs Schematic',
+    version,
+    vscode.SymbolKind.File,
+    rangeOf(0, Math.max(lineCount - 1, 0)),
+    lineRange(0)
+  );
+
+  const openRe = /^\s*<([A-Za-z]+)>\s*$/;
+  const closeRe = /^\s*<\/([A-Za-z]+)>\s*$/;
+
+  let i = 1;
+  while (i < lineCount) {
+    const open = openRe.exec(text(i));
+    if (!open) {
+      i++;
+      continue;
+    }
+    const name = open[1];
+    let end = i;
+    for (let j = i + 1; j < lineCount; j++) {
+      const close = closeRe.exec(text(j));
+      if (close && close[1] === name) {
+        end = j;
+        break;
+      }
+    }
+
+    const section = new vscode.DocumentSymbol(
+      name,
+      '',
+      SECTION_KINDS[name] ?? vscode.SymbolKind.Namespace,
+      rangeOf(i, end),
+      lineRange(i)
+    );
+    for (let j = i + 1; j < end; j++) {
+      const child = entrySymbol(name, text(j), j, lineRange);
+      if (child) {
+        section.children.push(child);
+      }
+    }
+    root.children.push(section);
+    i = end + 1;
+  }
+
+  return [root];
+}
+
+/** Символ для одной строки внутри секции `.sch`-файла. */
+function entrySymbol(
+  section: string,
+  line: string,
+  index: number,
+  lineRange: (n: number) => vscode.Range
+): vscode.DocumentSymbol | undefined {
+  const trimmed = line.trim();
+  if (trimmed.length < 3 || trimmed[0] !== '<') {
+    return undefined;
+  }
+  const inner = trimmed.replace(/^</, '').replace(/>$/, '');
+
+  if (section === 'Components') {
+    const tokens = tokenize(inner);
+    if (tokens.length < 2) {
+      return undefined;
+    }
+    const [type, ref] = tokens;
+    return new vscode.DocumentSymbol(
+      `${ref} (${type})`,
+      type,
+      vscode.SymbolKind.Object,
+      lineRange(index),
+      lineRange(index)
+    );
+  }
+
+  if (section === 'Properties') {
+    const eq = inner.indexOf('=');
+    const name = eq >= 0 ? inner.slice(0, eq) : inner;
+    const value = eq >= 0 ? inner.slice(eq + 1) : '';
+    return new vscode.DocumentSymbol(
+      name,
+      value,
+      vscode.SymbolKind.Property,
+      lineRange(index),
+      lineRange(index)
+    );
+  }
+
+  if (section === 'Wires') {
+    const t = tokenize(inner);
+    const label = t.length >= 4 ? `${t[0]} ${t[1]} → ${t[2]} ${t[3]}` : inner;
+    return new vscode.DocumentSymbol(
+      label,
+      'wire',
+      vscode.SymbolKind.Field,
+      lineRange(index),
+      lineRange(index)
+    );
+  }
+
+  const t = tokenize(inner);
+  return new vscode.DocumentSymbol(
+    t[0] ?? inner,
+    section,
+    vscode.SymbolKind.Field,
+    lineRange(index),
+    lineRange(index)
+  );
+}
+
+/**
+ * Строит дерево символов документа `.cir` для панели Outline:
+ * корень (файл) -> строки-карты (комментарии, директивы, элементы).
+ */
+function cirDocumentSymbols(
+  document: vscode.TextDocument
+): vscode.DocumentSymbol[] {
+  const lineCount = document.lineCount;
+  const lineRange = (n: number): vscode.Range =>
+    new vscode.Range(n, 0, n, document.lineAt(n).text.length);
+
+  const root = new vscode.DocumentSymbol(
+    'SPICE Netlist',
+    '',
+    vscode.SymbolKind.File,
+    new vscode.Range(0, 0, Math.max(lineCount - 1, 0), document.lineAt(lineCount - 1).text.length),
+    lineRange(0)
+  );
+
+  for (let i = 0; i < lineCount; i++) {
+    const trimmed = document.lineAt(i).text.trim();
+    if (trimmed.length === 0) {
+      continue;
+    }
+    const first = trimmed[0];
+    let name = trimmed;
+    let detail = 'element';
+    let kind = vscode.SymbolKind.Object;
+
+    if (first === '*') {
+      detail = 'comment';
+      kind = vscode.SymbolKind.String;
+    } else if (first === '.') {
+      name = /^\.([A-Za-z][A-Za-z0-9_]*)/.exec(trimmed)?.[1] ?? trimmed;
+      detail = 'directive';
+      kind = vscode.SymbolKind.Key;
+    } else if (first === '+') {
+      detail = 'continuation';
+      kind = vscode.SymbolKind.Field;
+    } else {
+      const m = /^([A-Za-z][A-Za-z0-9_]*)/.exec(trimmed);
+      if (m) {
+        name = m[1];
+      }
+    }
+
+    root.children.push(
+      new vscode.DocumentSymbol(
+        name,
+        detail,
+        kind,
+        lineRange(i),
+        lineRange(i)
+      )
+    );
+  }
+
+  return [root];
+}
+
+/** Разбивает строку на токены, сохраняя значения в кавычках как один токен. */
+function tokenize(text: string): string[] {
+  const tokens: string[] = [];
+  const re = /"([^"]*)"|(\S+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    tokens.push(match[1] !== undefined ? match[1] : match[2]);
+  }
+  return tokens;
 }
 
 /** Вызывается при деактивации расширения. */

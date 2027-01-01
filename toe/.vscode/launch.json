@@ -4,10 +4,14 @@
         {
             "type": "extensionHost",
             "request": "launch",
-            "name": "ved: extension host",
+            "name": "toe: extension host",
             "args": [
-                "--extensionDevelopmentPath=${workspaceFolder}"
-            ]
+                "--extensionDevelopmentPath=${workspaceFolder}/vscode"
+            ],
+            "outFiles": [
+                "${workspaceFolder}/vscode/out/**/*.js"
+            ],
+            "preLaunchTask": "${defaultBuildTask}"
         }
     ]
 }

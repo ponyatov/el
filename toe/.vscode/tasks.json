@@ -15,22 +15,47 @@
             "presentation"   : {"focus": true},
             "problemMatcher" : []
         },
-        {
-            "label"          : "doxy: gen",
-            "type"           : "shell",
-            "group"          : {"kind": "build", "isDefault": true },
-            // "dependsOn"      : "CMake: build",
-            "command"        : "make doxy",
-            "problemMatcher" : [],
-            "presentation"   : {"showReuseMessage": false, "focus": false, "reveal": "silent", "close": false}
+    {
+      "type": "npm",
+      "script": "antlr",
+      "label": "antlr: generate parser",
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+    "options": {
+        "cwd": "${workspaceFolder}/vscode"
+      }
+    },
+    {
+      "type": "npm",
+      "script": "watch",
+      "problemMatcher": "$tsc-watch",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "never"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "options": {
+        "cwd": "${workspaceFolder}/vscode"
+      }
+    },
+    {
+        "type": "npm",
+        "script": "compile",
+        "problemMatcher": [],
+            "group": {
+          "kind": "build",
+          "isDefault": true
         },
-        {
-            "label"          : "make: run",
-            "type"           : "shell",
-            "command"        : "make run",
-            "problemMatcher" : [],
-            "presentation"   : {"showReuseMessage": true, "focus": true, "reveal": "silent", "close": false},
-            "group"          : {"kind": "build", "isDefault": true}
+        "options": {
+          "cwd": "${workspaceFolder}/vscode"
         }
+      }
+
     ]
 }

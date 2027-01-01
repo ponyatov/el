@@ -3,9 +3,9 @@ out/
 *.vsix
 
 # ANTLR4 generated TypeScript parser
-src/sch/*Lexer.ts
-src/sch/*Listener.ts
-src/sch/*Parser.ts
-src/sch/*Visitor.ts
-src/sch/*.interp
-src/sch/*.tokens
+src/**/*Lexer.ts
+src/**/*Listener.ts
+src/**/*Parser.ts
+src/**/*Visitor.ts
+src/**/*.interp
+src/**/*.tokens

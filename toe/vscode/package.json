@@ -12,7 +12,8 @@
     "Other"
   ],
   "activationEvents": [
-    "onLanguage:sch"
+    "onLanguage:sch",
+    "onLanguage:cir"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -26,7 +27,18 @@
         "extensions": [
           ".sch"
         ],
-        "configuration": "./syntax/language-configuration.json"
+        "configuration": "./syntax/sch.language-configuration.json"
+      },
+      {
+        "id": "cir",
+        "aliases": [
+          "SPICE Netlist",
+          "cir"
+        ],
+        "extensions": [
+          ".cir"
+        ],
+        "configuration": "./syntax/cir.language-configuration.json"
       }
     ],
     "grammars": [
@@ -34,6 +46,11 @@
         "language": "sch",
         "scopeName": "source.sch",
         "path": "./syntax/sch.tmLanguage.json"
+      },
+      {
+        "language": "cir",
+        "scopeName": "source.cir",
+        "path": "./syntax/cir.tmLanguage.json"
       }
     ],
     "commands": [
@@ -44,12 +61,16 @@
       {
         "command": "toeHelper.checkSyntax",
         "title": "TOE: Check .sch syntax"
+      },
+      {
+        "command": "toeHelper.checkCirSyntax",
+        "title": "TOE: Check .cir syntax"
       }
     ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "antlr": "antlr4ts -visitor -o . src/sch/sch.g4",
+    "antlr": "antlr4ts -visitor -o . src/sch/sch.g4 && antlr4ts -visitor -o . src/cir/cir.g4",
     "compile": "npm run antlr && tsc -p ./",
     "watch": "tsc -watch -p ./"
   },
@@ -57,9 +78,14 @@
     "antlr4ts": "^0.5.0-alpha.4"
   },
   "devDependencies": {
+    "@types/mocha": "^10.0.10",
     "@types/node": "^18.0.0",
     "@types/vscode": "^1.75.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
     "antlr4ts-cli": "^0.5.0-alpha.4",
+    "glob": "^15.0.21",
+    "mocha": "^12.0.3",
     "typescript": "^5.3.0"
   }
 }

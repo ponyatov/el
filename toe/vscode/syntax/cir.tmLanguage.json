@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "SPICE Netlist",
+  "scopeName": "source.cir",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#directives" },
+    { "include": "#continuations" },
+    { "include": "#elements" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "match": "^\\s*(\\*.*)$",
+          "captures": {
+            "1": { "name": "comment.line.asterisk.cir" }
+          }
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "match": "^\\s*(\\.([A-Za-z][A-Za-z0-9_]*))",
+          "captures": {
+            "1": { "name": "keyword.control.directive.cir" },
+            "2": { "name": "support.function.directive.cir" }
+          }
+        }
+      ]
+    },
+    "continuations": {
+      "patterns": [
+        {
+          "match": "^\\s*(\\+)",
+          "captures": {
+            "1": { "name": "punctuation.continuation.cir" }
+          }
+        }
+      ]
+    },
+    "elements": {
+      "patterns": [
+        {
+          "match": "^\\s*([A-Za-z])([A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.other.element.cir" },
+            "2": { "name": "entity.name.tag.cir" }
+          }
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?(?:[a-zA-Z]+)?\\b",
+          "name": "constant.numeric.cir"
+        }
+      ]
+    }
+  }
+}

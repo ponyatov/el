@@ -1,0 +1,44 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "F",
+    "scopeName": "source.f",
+    "patterns": [
+        { "include": "#comments" },
+        { "include": "#numbers" }
+    ],
+    "repository": {
+        "comments": {
+            "patterns": [
+                {
+                    "name": "comment.line.double-slash.f",
+                    "match": "//.*$"
+                },
+                {
+                    "name": "comment.block.f",
+                    "begin": "/\\*",
+                    "end": "\\*/"
+                }
+            ]
+        },
+        "numbers": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.hex.f",
+                    "match": "[+-]?0[xX][0-9a-fA-F]+"
+                },
+                {
+                    "name": "constant.numeric.binary.f",
+                    "match": "[+-]?0[bB][01]+"
+                },
+                {
+                    "name": "constant.numeric.octal.f",
+                    "match": "[+-]?0[oO][0-7]+"
+                },
+                {
+                    "name": "constant.numeric.decimal.f",
+                    "match": "[+-]?[0-9]+"
+                }
+            ]
+        }
+    }
+}

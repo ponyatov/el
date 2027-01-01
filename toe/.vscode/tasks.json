@@ -25,25 +25,9 @@
             "presentation"   : {"showReuseMessage": false, "focus": false, "reveal": "silent", "close": false}
         },
         {
-            "label"          : "make: book",
+            "label"          : "make: run",
             "type"           : "shell",
-            "command"        : "make book",
-            "problemMatcher" : [],
-            "presentation"   : {"showReuseMessage": true, "focus": true, "reveal": "silent", "close": false},
-            "group"          : {"kind": "build", "isDefault": true}
-        },
-        {
-            "label"          : "make: gigacode",
-            "type"           : "shell",
-            "command"        : "make gigacode",
-            "problemMatcher" : [],
-            "presentation"   : {"showReuseMessage": true, "focus": true, "reveal": "silent", "close": false},
-            "group"          : {"kind": "build", "isDefault": true}
-        },
-        {
-            "label"          : "make: ai",
-            "type"           : "shell",
-            "command"        : "make ai",
+            "command"        : "make run",
             "problemMatcher" : [],
             "presentation"   : {"showReuseMessage": true, "focus": true, "reveal": "silent", "close": false},
             "group"          : {"kind": "build", "isDefault": true}

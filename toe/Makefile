@@ -1,4 +1,9 @@
 include mk/var.mk
+include mk/dir.mk
+include mk/src.mk
+include mk/all.mk
+include mk/doc.mk
+include mk/rule.mk
 include mk/qucs.mk
 include mk/python.mk
 include mk/install.mk

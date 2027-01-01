@@ -1,1 +1,1 @@
-/home/dponyatov/el/toe/README.md
+/home/dponyatov/el/toe/SKILL.md

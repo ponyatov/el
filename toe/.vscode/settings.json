@@ -10,9 +10,6 @@
         "_build/**": true, "target/**": true,
     },
     "files.associations": {
-        "ws.?": "jsonc",
-        "*.ini": "bcx", "*.f": "bcx",
-        "*.kicad_pro": "jsonc"
     },
 
     // editor
@@ -31,7 +28,6 @@
     "workbench.tree.indent": 24,
     "files.autoSave": "afterDelay",
     "files.autoSaveDelay": 2222,
-    "closeIdleTabs.idleTimeout": 60,
     // "git.enabled": false,
 
     // terminal
@@ -50,6 +46,12 @@
     "[javascript]" : {
         "editor.defaultFormatter" : "esbenp.prettier-vscode",
         "editor.formatOnSave"     : false},
+
+    // clang-format
+    "clang-format.executable"     : "clang-format",
+    "clang-format.fallbackStyle"  : "Google",
+    "clang-format.style"          : "file",
+    "clang-format.assumeFilename" : ".clang-format",
 
     // Python
     // "python.defaultInterpreterPath":  "${workspaceFolder}/bin/python3",

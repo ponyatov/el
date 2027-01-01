@@ -67,6 +67,12 @@ https://rutube.ru/plst/303430/
 **Электрические машины автоматических устройств**
 М.: ФОРУМ, ИНФРА-М, 2002
 
+**Теоретические основы электротехники**
+*Лизан И.Я. и др.*
+2021
+- https://m.vk.ru/wall-131078116_12415?ysclid=my4w4pmyym360147301
+- https://m.vk.ru/away.php?to=https%3A%2F%2Fradiohata.com%2Ftextbook%2F5628-lizan-teoreticheskie-osnovy-jelektrotehniki-2021.html&utf=1
+
 ### [[Maxima]]
 
 *Макаров Е.Г.*

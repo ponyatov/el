@@ -13,9 +13,10 @@
     "comments": {
       "patterns": [
         {
-          "match": "^\\s*(\\*.*)$",
+          "match": "^\\s*(\\*)(.*)$",
           "captures": {
-            "1": { "name": "comment.line.asterisk.cir" }
+            "1": { "name": "punctuation.definition.comment.cir" },
+            "2": { "name": "comment.line.asterisk.cir" }
           }
         }
       ]
@@ -23,10 +24,10 @@
     "directives": {
       "patterns": [
         {
-          "match": "^\\s*(\\.([A-Za-z][A-Za-z0-9_]*))",
+          "match": "^\\s*(\\.)([A-Za-z][A-Za-z0-9_]*)",
           "captures": {
-            "1": { "name": "keyword.control.directive.cir" },
-            "2": { "name": "support.function.directive.cir" }
+            "1": { "name": "punctuation.definition.directive.cir" },
+            "2": { "name": "keyword.control.directive.cir" }
           }
         }
       ]
@@ -34,9 +35,10 @@
     "continuations": {
       "patterns": [
         {
-          "match": "^\\s*(\\+)",
+          "match": "^\\s*(\\+)(.*)$",
           "captures": {
-            "1": { "name": "punctuation.continuation.cir" }
+            "1": { "name": "punctuation.continuation.cir" },
+            "2": { "name": "string.unquoted.continuation.cir" }
           }
         }
       ]

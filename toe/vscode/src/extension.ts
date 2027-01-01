@@ -5,6 +5,7 @@ import {
   CommonTokenStream,
   RecognitionException,
   Recognizer,
+  Token,
 } from 'antlr4ts';
 import { schLexer } from './sch/schLexer';
 import { schParser } from './sch/schParser';
@@ -100,12 +101,13 @@ export function activate(context: vscode.ExtensionContext): void {
     )
   );
 
-  // панель Outline: дерево символов для .sym-файлов
-  // (формат .sym — подмножество .sch: заголовок + секция <Symbol>)
+  // панель Outline: дерево символов для .sym-файлов на основе ANTLR-дерева
+  // разбора (заголовок + секция <Symbol>) с разобранными атрибутами
+  // элементов <.ID> и <Line>: координаты, цвет, толщина, стиль линии
   context.subscriptions.push(
     vscode.languages.registerDocumentSymbolProvider(
       { language: SYM_LANGUAGE },
-      { provideDocumentSymbols: (document) => documentSymbols(document) }
+      { provideDocumentSymbols: (document) => symDocumentSymbols(document) }
     )
   );
 
@@ -341,6 +343,162 @@ function entrySymbol(
     lineRange(index),
     lineRange(index)
   );
+}
+
+/** Диапазон VS Code по одному токену ANTLR. */
+function tokenRange(token: Token): vscode.Range {
+  const row = Math.max(token.line - 1, 0);
+  const length = token.text ? token.text.length : 0;
+  return new vscode.Range(row, token.charPositionInLine, row, token.charPositionInLine + length);
+}
+
+/** Диапазон VS Code по правилу разбора ANTLR (от start до stop). */
+function contextRange(context: { start: Token; stop?: Token }): vscode.Range {
+  const start = context.start;
+  const stop = context.stop ?? start;
+  return new vscode.Range(
+    Math.max(start.line - 1, 0),
+    start.charPositionInLine,
+    Math.max(stop.line - 1, 0),
+    stop.charPositionInLine + (stop.text ? stop.text.length : 0)
+  );
+}
+
+/** Символ атрибута (например, `x`, `color`, `refdes`) с его значением. */
+function attributeSymbol(
+  name: string,
+  token: Token | undefined
+): vscode.DocumentSymbol | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  const range = tokenRange(token);
+  return new vscode.DocumentSymbol(
+    name,
+    token.text ?? '',
+    vscode.SymbolKind.Property,
+    range,
+    range
+  );
+}
+
+/**
+ * Строит дерево символов документа `.sym` для панели Outline на основе
+ * разобранного ANTLR-дерева: корень (файл) -> секция Symbol -> элементы
+ * `.ID` и `Line` с разобранными атрибутами (координаты, цвет, толщина,
+ * стиль линии). При ошибке разбора используется резервный regex-разбор.
+ */
+function symDocumentSymbols(document: vscode.TextDocument): vscode.DocumentSymbol[] {
+  try {
+    const lexer = new symLexer(CharStreams.fromString(document.getText()));
+    const parser = new symParser(new CommonTokenStream(lexer));
+    lexer.removeErrorListeners();
+    parser.removeErrorListeners();
+
+    const tree = parser.symbol();
+
+    const header = tree.header().HEADER().symbol;
+    const version = /<Qucs Schematic ([^>]*)>/.exec(header.text ?? '')?.[1] ?? '';
+    const root = new vscode.DocumentSymbol(
+      'Qucs Schematic',
+      version,
+      vscode.SymbolKind.File,
+      contextRange(tree),
+      tokenRange(header)
+    );
+
+    const sectionCtx = tree.section();
+    const section = new vscode.DocumentSymbol(
+      'Symbol',
+      '',
+      vscode.SymbolKind.Class,
+      contextRange(sectionCtx),
+      tokenRange(sectionCtx.OPEN_SYMBOL().symbol)
+    );
+
+    // <.ID x y refdes> — точка привязки символа
+    const idCtx = sectionCtx.id();
+    const idX = idCtx._x?.INT().symbol;
+    const idY = idCtx._y?.INT().symbol;
+    const idRefdes = idCtx.refdes()?.REFDES().symbol;
+    const idSymbol = new vscode.DocumentSymbol(
+      '.ID',
+      joinAttributes([
+        idX ? `x=${idX.text}` : undefined,
+        idY ? `y=${idY.text}` : undefined,
+        idRefdes ? `refdes=${idRefdes.text}` : undefined,
+      ]),
+      vscode.SymbolKind.Constant,
+      contextRange(idCtx),
+      tokenRange(idCtx.ID_OPEN().symbol)
+    );
+    pushAttributes(idSymbol, [
+      attributeSymbol('x', idX),
+      attributeSymbol('y', idY),
+      attributeSymbol('refdes', idRefdes),
+    ]);
+    section.children.push(idSymbol);
+
+    // <Line x1 y1 x2 y2 #RRGGBB [lw] [ls]> — отрезок линии
+    for (const lineCtx of sectionCtx.line()) {
+      const x1 = lineCtx._x1?.INT().symbol;
+      const y1 = lineCtx._y1?.INT().symbol;
+      const x2 = lineCtx._x2?.INT().symbol;
+      const y2 = lineCtx._y2?.INT().symbol;
+      const color = lineCtx.color()?.COLOR().symbol;
+      const lw = lineCtx._lw?.INT().symbol;
+      const ls = lineCtx._ls?.INT().symbol;
+
+      const lineSymbol = new vscode.DocumentSymbol(
+        'Line',
+        joinAttributes([
+          x1 ? `x1=${x1.text}` : undefined,
+          y1 ? `y1=${y1.text}` : undefined,
+          x2 ? `x2=${x2.text}` : undefined,
+          y2 ? `y2=${y2.text}` : undefined,
+          color ? color.text : undefined,
+          lw ? `lw=${lw.text}` : undefined,
+          ls ? `ls=${ls.text}` : undefined,
+        ]),
+        vscode.SymbolKind.Object,
+        contextRange(lineCtx),
+        tokenRange(lineCtx.LINE_OPEN().symbol)
+      );
+      pushAttributes(lineSymbol, [
+        attributeSymbol('x1', x1),
+        attributeSymbol('y1', y1),
+        attributeSymbol('x2', x2),
+        attributeSymbol('y2', y2),
+        attributeSymbol('color', color),
+        attributeSymbol('lw', lw),
+        attributeSymbol('ls', ls),
+      ]);
+      section.children.push(lineSymbol);
+    }
+
+    root.children.push(section);
+    return [root];
+  } catch {
+    // при неудачном разборе — резервное дерево на основе регулярных выражений
+    return documentSymbols(document);
+  }
+}
+
+/** Склеивает заданные части описания символа, пропуская отсутствующие. */
+function joinAttributes(parts: (string | undefined)[]): string {
+  return parts.filter((part): part is string => part !== undefined).join(' ');
+}
+
+/** Добавляет к символу все определённые атрибуты как дочерние узлы. */
+function pushAttributes(
+  parent: vscode.DocumentSymbol,
+  attributes: (vscode.DocumentSymbol | undefined)[]
+): void {
+  for (const attribute of attributes) {
+    if (attribute) {
+      parent.children.push(attribute);
+    }
+  }
 }
 
 /**

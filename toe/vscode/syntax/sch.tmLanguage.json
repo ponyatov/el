@@ -5,13 +5,17 @@
   "patterns": [
     { "include": "#header" },
     { "include": "#sections" },
+    { "include": "#symbol" },
+    { "include": "#properties" },
+    { "include": "#components" },
+    { "include": "#wires" },
     { "include": "#entries" }
   ],
   "repository": {
     "header": {
       "patterns": [
         {
-          "match": "<(Qucs)\\s+(Schematic)\\s+([0-9]+(?:\\.[0-9]+)*)>",
+          "match": "<(Qucs) (Schematic) ([0-9]+(?:\\.[0-9]+)*)>",
           "captures": {
             "1": { "name": "keyword.control.header.sch" },
             "2": { "name": "keyword.control.header.sch" },
@@ -31,6 +35,90 @@
         }
       ]
     },
+    "symbol": {
+      "patterns": [
+        {
+          "match": "<(\\.ID)\\b([^<>]*)>",
+          "captures": {
+            "1": { "name": "keyword.control.id.sch" },
+            "2": {
+              "patterns": [
+                { "include": "#refdes" },
+                { "include": "#numbers" }
+              ]
+            }
+          }
+        },
+        {
+          "match": "<(\\.PortSym)\\b([^<>]*)>",
+          "captures": {
+            "1": { "name": "keyword.control.port.sch" },
+            "2": { "include": "#numbers" }
+          }
+        },
+        {
+          "match": "<(Line|EArc|Rectangle|Ellipse|Text)\\b([^<>]*)>",
+          "captures": {
+            "1": { "name": "entity.name.tag.sch" },
+            "2": {
+              "patterns": [
+                { "include": "#color" },
+                { "include": "#strings" },
+                { "include": "#numbers" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "properties": {
+      "patterns": [
+        {
+          "match": "<([A-Za-z][A-Za-z0-9_]*)(=)([^<>]*)>",
+          "captures": {
+            "1": { "name": "entity.name.tag.property.sch" },
+            "2": { "name": "punctuation.separator.key-value.sch" },
+            "3": { "name": "string.unquoted.value.sch" }
+          }
+        }
+      ]
+    },
+    "components": {
+      "patterns": [
+        {
+          "match": "<([A-Za-z][A-Za-z0-9_]*)\\s+([A-Za-z*][A-Za-z0-9_]*)([^<>]*)>",
+          "captures": {
+            "1": { "name": "keyword.other.component.sch" },
+            "2": { "name": "variable.other.refdes.sch" },
+            "3": {
+              "patterns": [
+                { "include": "#strings" },
+                { "include": "#numbers" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "wires": {
+      "patterns": [
+        {
+          "match": "<(-?\\d+)\\s+(-?\\d+)\\s+(-?\\d+)\\s+(-?\\d+)([^<>]*)>",
+          "captures": {
+            "1": { "name": "constant.numeric.coord.sch" },
+            "2": { "name": "constant.numeric.coord.sch" },
+            "3": { "name": "constant.numeric.coord.sch" },
+            "4": { "name": "constant.numeric.coord.sch" },
+            "5": {
+              "patterns": [
+                { "include": "#strings" },
+                { "include": "#numbers" }
+              ]
+            }
+          }
+        }
+      ]
+    },
     "entries": {
       "patterns": [
         {
@@ -38,6 +126,38 @@
           "captures": {
             "1": { "name": "string.unquoted.entry.sch" }
           }
+        }
+      ]
+    },
+    "color": {
+      "patterns": [
+        {
+          "match": "#[0-9A-Fa-f]{6}\\b",
+          "name": "constant.other.color.rgb.sch"
+        }
+      ]
+    },
+    "refdes": {
+      "patterns": [
+        {
+          "match": "\\b[A-Z][A-Z0-9]*\\b",
+          "name": "variable.other.refdes.sch"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "match": "\"[^\"]*\"",
+          "name": "string.quoted.double.sch"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "match": "\\b-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b",
+          "name": "constant.numeric.sch"
         }
       ]
     }

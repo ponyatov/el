@@ -90,9 +90,20 @@
       }
     ]
   },
+  "configurationDefaults": {
+    "[sch]": {
+      "editor.semanticHighlighting.enabled": true
+    },
+    "[sym]": {
+      "editor.semanticHighlighting.enabled": true
+    },
+    "[cir]": {
+      "editor.semanticHighlighting.enabled": true
+    }
+  },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "antlr": "antlr4ts -visitor -o . src/sch/sch.g4 && antlr4ts -visitor -o . src/sym/sym.g4 && antlr4ts -visitor -o . src/cir/cir.g4",
+    "antlr": "antlr4ts -visitor -o . src/sch/schLexer.g4 && antlr4ts -visitor -o . src/sch/schParser.g4 && antlr4ts -visitor -o . src/sym/sym.g4 && antlr4ts -visitor -o . src/cir/cir.g4",
     "compile": "npm run antlr && tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile",

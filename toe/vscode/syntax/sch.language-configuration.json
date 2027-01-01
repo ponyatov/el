@@ -3,6 +3,10 @@
     "lineComment": "//"
   },
   "brackets": [
+    ["<", ">"],
+    ["\"", "\""]
+  ],
+  "colorizedBracketPairs": [
     ["<", ">"]
   ],
   "autoClosingPairs": [

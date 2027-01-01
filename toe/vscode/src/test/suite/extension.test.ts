@@ -89,6 +89,84 @@ suite('TOE extension', () => {
     assert.strictEqual(vscode.languages.getDiagnostics(document.uri).length, 0);
   });
 
+  test('.sch с компонентами не содержит диагностик', async () => {
+    const document = await open('sch', 'components.sch');
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand('toeHelper.checkSyntax');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.strictEqual(vscode.languages.getDiagnostics(document.uri).length, 0);
+  });
+
+  test('outline .sch показывает атрибуты компонентов', async () => {
+    const document = await open('sch', 'components.sch');
+    await vscode.window.showTextDocument(document);
+
+    const symbols = await vscode.commands.executeCommand<vscode.DocumentSymbol[]>(
+      'vscode.executeDocumentSymbolProvider',
+      document.uri
+    );
+    assert.ok(symbols && symbols.length > 0, 'ожидались символы Outline');
+
+    const root = symbols[0];
+    const components = root.children.find((s) => s.name === 'Components');
+    assert.ok(components, 'нет секции Components в Outline');
+
+    const r1 = components!.children.find((s) => s.name.startsWith('R1'));
+    assert.ok(r1, 'нет компонента R1 в Outline');
+
+    const attributes = r1!.children.map((child) => child.name);
+    for (const name of ['active', 'x', 'y', 'dx', 'dy', 'mirror', 'rotate']) {
+      assert.ok(attributes.includes(name), `нет атрибута ${name} у R1`);
+    }
+    assert.ok(
+      attributes.includes('1 kOhm'),
+      'нет разобранного значения атрибута "1 kOhm" у R1'
+    );
+
+    const gnd = components!.children.find((s) => s.name === 'GND');
+    assert.ok(gnd, 'нет компонента GND в Outline');
+    assert.ok(
+      gnd!.children.some((child) => child.name === 'x'),
+      'нет атрибута x у GND'
+    );
+  });
+
+  test('корректный .sch (none) не содержит диагностик', async () => {
+    const document = await open('sch', 'none.sch');
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand('toeHelper.checkSyntax');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.strictEqual(vscode.languages.getDiagnostics(document.uri).length, 0);
+  });
+
+  test('outline .sch разбирает поля View и Grid', async () => {
+    const document = await open('sch', 'none.sch');
+    await vscode.window.showTextDocument(document);
+
+    const symbols = await vscode.commands.executeCommand<vscode.DocumentSymbol[]>(
+      'vscode.executeDocumentSymbolProvider',
+      document.uri
+    );
+    assert.ok(symbols && symbols.length > 0, 'ожидались символы Outline');
+
+    const properties = symbols[0].children.find((s) => s.name === 'Properties');
+    assert.ok(properties, 'нет секции Properties в Outline');
+
+    const view = properties!.children.find((s) => s.name === 'View');
+    assert.ok(view, 'нет свойства View в Outline');
+    const viewFields = view!.children.map((child) => child.name);
+    for (const name of ['x1', 'y1', 'x2', 'y2', 'zoom', 'scrollx', 'scrolly']) {
+      assert.ok(viewFields.includes(name), `нет поля ${name} у View`);
+    }
+
+    const grid = properties!.children.find((s) => s.name === 'Grid');
+    assert.ok(grid, 'нет свойства Grid в Outline');
+    const gridFields = grid!.children.map((child) => child.name);
+    for (const name of ['stepx', 'stepy', 'show']) {
+      assert.ok(gridFields.includes(name), `нет поля ${name} у Grid`);
+    }
+  });
+
   test('корректный .sym не содержит диагностик', async () => {
     const document = await open('sym', 'valid.sym');
     await vscode.window.showTextDocument(document);

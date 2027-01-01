@@ -8,11 +8,29 @@ import {
   Token,
 } from 'antlr4ts';
 import { schLexer } from './sch/schLexer';
-import { schParser } from './sch/schParser';
+import {
+  schParser,
+  AttrContext,
+  ComponentContext,
+  EntryContext,
+  GridContext,
+  PropertyContext,
+  PropertyItemContext,
+  SymbolEntryContext,
+  ViewContext,
+  WireContext,
+} from './sch/schParser';
 import { symLexer } from './sym/symLexer';
 import { symParser } from './sym/symParser';
 import { cirLexer } from './cir/cirLexer';
 import { cirParser } from './cir/cirParser';
+import {
+  cirSemanticTokens,
+  LEGEND as SEMANTIC_LEGEND,
+  makeSemanticTokensProvider,
+  schSemanticTokens,
+  symSemanticTokens,
+} from './semantic';
 
 /** Идентификаторы языков из package.json (contributes.languages). */
 const SCH_LANGUAGE = 'sch';
@@ -27,7 +45,8 @@ let diagnostics: vscode.DiagnosticCollection | undefined;
  * Вызывается при активации расширения (события `onLanguage:sch`,
  * `onLanguage:sym` и `onLanguage:cir`). Регистрирует проверку синтаксиса
  * `.sch`-, `.sym`- и `.cir`-файлов сгенерированными ANTLR4-парсерами из
- * грамматик `src/sch/sch.g4`, `src/sym/sym.g4` и `src/cir/cir.g4`.
+ * грамматик `src/sch/schLexer.g4` + `src/sch/schParser.g4`,
+ * `src/sym/sym.g4` и `src/cir/cir.g4`.
  */
 export function activate(context: vscode.ExtensionContext): void {
   diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
@@ -93,11 +112,13 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
-  // панель Outline: дерево символов для .sch-файлов
+  // панель Outline: дерево символов для .sch-файлов на основе ANTLR-дерева
+  // разбора (заголовок + секции) с разобранными атрибутами компонентов
+  // (type, refdes, active, x, y, dx, dy, mirror, rotate и attr{value, visible})
   context.subscriptions.push(
     vscode.languages.registerDocumentSymbolProvider(
       { language: SCH_LANGUAGE },
-      { provideDocumentSymbols: (document) => documentSymbols(document) }
+      { provideDocumentSymbols: (document) => schDocumentSymbols(document) }
     )
   );
 
@@ -116,6 +137,28 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerDocumentSymbolProvider(
       { language: CIR_LANGUAGE },
       { provideDocumentSymbols: (document) => cirDocumentSymbols(document) }
+    )
+  );
+
+  // семантическая токенизация: подсветка строится напрямую по токенам
+  // ANTLR-лексеров, синтезированных из грамматик src/sch/schLexer.g4,
+  // src/sym/sym.g4 и src/cir/cir.g4. Накладывается поверх базовой
+  // TextMate-грамматики (syntax/*.tmLanguage.json).
+  context.subscriptions.push(
+    vscode.languages.registerDocumentSemanticTokensProvider(
+      { language: SCH_LANGUAGE },
+      makeSemanticTokensProvider(schSemanticTokens),
+      SEMANTIC_LEGEND
+    ),
+    vscode.languages.registerDocumentSemanticTokensProvider(
+      { language: SYM_LANGUAGE },
+      makeSemanticTokensProvider(symSemanticTokens),
+      SEMANTIC_LEGEND
+    ),
+    vscode.languages.registerDocumentSemanticTokensProvider(
+      { language: CIR_LANGUAGE },
+      makeSemanticTokensProvider(cirSemanticTokens),
+      SEMANTIC_LEGEND
     )
   );
 
@@ -220,9 +263,323 @@ const SECTION_KINDS: Record<string, vscode.SymbolKind> = {
   Paintings: vscode.SymbolKind.Object,
 };
 
+/** Секция `.sch` с разобранным ANTLR-деревом разбора. */
+function makeSection(
+  name: string,
+  ctx: { start: Token; stop?: Token },
+  openToken: Token,
+  children: vscode.DocumentSymbol[]
+): vscode.DocumentSymbol {
+  const section = new vscode.DocumentSymbol(
+    name,
+    '',
+    SECTION_KINDS[name] ?? vscode.SymbolKind.Namespace,
+    contextRange(ctx),
+    tokenRange(openToken)
+  );
+  section.children.push(...children);
+  return section;
+}
+
+/**
+ * Строит дерево символов документа `.sch` для панели Outline на основе
+ * разобранного ANTLR-дерева: корень (файл) -> секции -> элементы.
+ * Для компонентов секции <Components> дополнительно разбираются и
+ * показываются их атрибуты (active, x, y, dx, dy, mirror, rotate и
+ * список attr{value, visible}). При ошибке разбора используется
+ * резервный regex-разбор (`documentSymbols`).
+ */
+export function schDocumentSymbols(document: vscode.TextDocument): vscode.DocumentSymbol[] {
+  try {
+    const lexer = new schLexer(CharStreams.fromString(document.getText()));
+    const parser = new schParser(new CommonTokenStream(lexer));
+    lexer.removeErrorListeners();
+    parser.removeErrorListeners();
+
+    const tree = parser.schematic();
+
+    const headerToken = tree.header().HEADER().symbol;
+    const version = /<Qucs Schematic ([^>]*)>/.exec(headerToken.text ?? '')?.[1] ?? '';
+    const root = new vscode.DocumentSymbol(
+      'Qucs Schematic',
+      version,
+      vscode.SymbolKind.File,
+      contextRange(tree),
+      tokenRange(headerToken)
+    );
+
+    for (const sectionCtx of tree.section()) {
+      const propertiesCtx = sectionCtx.properties();
+      if (propertiesCtx) {
+        root.children.push(
+          makeSection(
+            'Properties',
+            propertiesCtx,
+            propertiesCtx.OPEN_PROPERTIES().symbol,
+            propertiesCtx.propertyItem().map((p) => schPropertyItemSymbol(p))
+          )
+        );
+        continue;
+      }
+      const symbolCtx = sectionCtx.symbol();
+      if (symbolCtx) {
+        root.children.push(
+          makeSection(
+            'Symbol',
+            symbolCtx,
+            symbolCtx.OPEN_SYMBOL().symbol,
+            symbolCtx.symbolEntry().map((e) => schSymbolEntrySymbol(e))
+          )
+        );
+        continue;
+      }
+      const componentsCtx = sectionCtx.components();
+      if (componentsCtx) {
+        root.children.push(
+          makeSection(
+            'Components',
+            componentsCtx,
+            componentsCtx.OPEN_COMPONENTS().symbol,
+            componentsCtx.component().map((c) => schComponentSymbol(c))
+          )
+        );
+        continue;
+      }
+      const wiresCtx = sectionCtx.wires();
+      if (wiresCtx) {
+        root.children.push(
+          makeSection(
+            'Wires',
+            wiresCtx,
+            wiresCtx.OPEN_WIRES().symbol,
+            wiresCtx.wire().map((w) => schWireSymbol(w))
+          )
+        );
+        continue;
+      }
+      const diagramsCtx = sectionCtx.diagrams();
+      if (diagramsCtx) {
+        root.children.push(
+          makeSection(
+            'Diagrams',
+            diagramsCtx,
+            diagramsCtx.OPEN_DIAGRAMS().symbol,
+            diagramsCtx.entry().map((e) => schEntrySymbol(e))
+          )
+        );
+        continue;
+      }
+      const paintingsCtx = sectionCtx.paintings();
+      if (paintingsCtx) {
+        root.children.push(
+          makeSection(
+            'Paintings',
+            paintingsCtx,
+            paintingsCtx.OPEN_PAINTINGS().symbol,
+            paintingsCtx.entry().map((e) => schEntrySymbol(e))
+          )
+        );
+      }
+    }
+
+    return [root];
+  } catch {
+    // при неудачном разборе — резервное дерево на основе регулярных выражений
+    return documentSymbols(document);
+  }
+}
+
+/**
+ * Символ элемента секции <Properties>: структурированные свойства `View`
+ * и `Grid` (с разобранными полями) либо произвольное свойство
+ * `<Имя=значение>`.
+ */
+function schPropertyItemSymbol(ctx: PropertyItemContext): vscode.DocumentSymbol {
+  const viewCtx = ctx.view();
+  if (viewCtx) {
+    return schViewSymbol(viewCtx);
+  }
+  const gridCtx = ctx.grid();
+  if (gridCtx) {
+    return schGridSymbol(gridCtx);
+  }
+  return schPropertySymbol(ctx.property()!);
+}
+
+/** Символ строки свойства `<Имя=значение>` секции <Properties>. */
+function schPropertySymbol(ctx: PropertyContext): vscode.DocumentSymbol {
+  const token = ctx.PROPERTY().symbol;
+  const inner = stripAngle(token.text ?? '');
+  const eq = inner.indexOf('=');
+  const name = eq >= 0 ? inner.slice(0, eq) : inner;
+  const value = eq >= 0 ? inner.slice(eq + 1) : '';
+  return new vscode.DocumentSymbol(
+    name,
+    value,
+    vscode.SymbolKind.Property,
+    tokenRange(token),
+    tokenRange(token)
+  );
+}
+
+/**
+ * Символ свойства `<View=...>` с разобранными полями видимой области схемы:
+ * x1, y1, x2, y2 — границы области, zoom — масштаб,
+ * scrollx, scrolly — смещение прокрутки.
+ */
+function schViewSymbol(ctx: ViewContext): vscode.DocumentSymbol {
+  const symbol = new vscode.DocumentSymbol(
+    'View',
+    '',
+    vscode.SymbolKind.Property,
+    contextRange(ctx),
+    tokenRange(ctx.VIEW_OPEN().symbol)
+  );
+  pushAttributes(symbol, [
+    attributeSymbol('x1', ctx._x1),
+    attributeSymbol('y1', ctx._y1),
+    attributeSymbol('x2', ctx._x2),
+    attributeSymbol('y2', ctx._y2),
+    attributeSymbol('zoom', ctx._zoom),
+    attributeSymbol('scrollx', ctx._scrollx),
+    attributeSymbol('scrolly', ctx._scrolly),
+  ]);
+  return symbol;
+}
+
+/**
+ * Символ свойства `<Grid=...>` с разобранными полями сетки:
+ * stepx, stepy — шаг по X и Y, show — признак отображения.
+ */
+function schGridSymbol(ctx: GridContext): vscode.DocumentSymbol {
+  const symbol = new vscode.DocumentSymbol(
+    'Grid',
+    '',
+    vscode.SymbolKind.Property,
+    contextRange(ctx),
+    tokenRange(ctx.GRID_OPEN().symbol)
+  );
+  pushAttributes(symbol, [
+    attributeSymbol('stepx', ctx._stepx),
+    attributeSymbol('stepy', ctx._stepy),
+    attributeSymbol('show', ctx._show),
+  ]);
+  return symbol;
+}
+
+/**
+ * Символ компонента секции <Components> с разобранными атрибутами.
+ * Имя — `RefDes (Тип)`, дочерние узлы — поля компонента
+ * (active, x, y, dx, dy, mirror, rotate) и его атрибуты attr{value, visible}.
+ */
+function schComponentSymbol(ctx: ComponentContext): vscode.DocumentSymbol {
+  const typeToken = ctx.type().IDENT().symbol;
+  const refdesCtx = ctx.refdes();
+  const refdesToken = refdesCtx.IDENT()?.symbol ?? refdesCtx.STAR()?.symbol;
+  const refdes = refdesToken?.text ?? '';
+  const type = typeToken.text ?? '';
+  const named = refdes.length > 0 && refdes !== '*';
+  const symbol = new vscode.DocumentSymbol(
+    named ? `${refdes} (${type})` : type,
+    type,
+    vscode.SymbolKind.Object,
+    contextRange(ctx),
+    tokenRange(ctx.LT().symbol)
+  );
+
+  pushAttributes(symbol, [
+    attributeSymbol('active', ctx.active().INT().symbol),
+    attributeSymbol('x', ctx.x().INT().symbol),
+    attributeSymbol('y', ctx.y().INT().symbol),
+    attributeSymbol('dx', ctx.dx().INT().symbol),
+    attributeSymbol('dy', ctx.dy().INT().symbol),
+    attributeSymbol('mirror', ctx.mirror().INT().symbol),
+    attributeSymbol('rotate', ctx.rotate().INT().symbol),
+  ]);
+
+  for (const attrCtx of ctx.attr()) {
+    symbol.children.push(schAttrSymbol(attrCtx));
+  }
+
+  return symbol;
+}
+
+/**
+ * Символ атрибута компонента `"value" visible`: имя — значение атрибута,
+ * описание — признак видимости (visible/hidden).
+ */
+function schAttrSymbol(ctx: AttrContext): vscode.DocumentSymbol {
+  const valueToken = ctx.STRING().symbol;
+  const visibleToken = ctx.visible().INT().symbol;
+  return new vscode.DocumentSymbol(
+    stripQuotes(valueToken.text ?? ''),
+    visibleToken.text === '1' ? 'visible' : 'hidden',
+    vscode.SymbolKind.Property,
+    contextRange(ctx),
+    tokenRange(valueToken)
+  );
+}
+
+/** Символ строки элемента секции <Symbol>. */
+function schSymbolEntrySymbol(ctx: SymbolEntryContext): vscode.DocumentSymbol {
+  const token = (
+    ctx.SYM_ID() ??
+    ctx.SYM_PORT() ??
+    ctx.SYM_LINE() ??
+    ctx.SYM_PRIM() ??
+    ctx.SYM_OTHER()
+  )!.symbol;
+  return schLineSymbol(token, 'field');
+}
+
+/** Символ строки проводника секции <Wires>. */
+function schWireSymbol(ctx: WireContext): vscode.DocumentSymbol {
+  const token = ctx.WIRE().symbol;
+  const inner = stripAngle(token.text ?? '');
+  const t = tokenize(inner);
+  const label = t.length >= 4 ? `${t[0]} ${t[1]} → ${t[2]} ${t[3]}` : inner;
+  return new vscode.DocumentSymbol(
+    label,
+    'wire',
+    vscode.SymbolKind.Field,
+    tokenRange(token),
+    tokenRange(token)
+  );
+}
+
+/** Символ строки-элемента секции <Diagrams> / <Paintings>. */
+function schEntrySymbol(ctx: EntryContext): vscode.DocumentSymbol {
+  return schLineSymbol(ctx.SECTION_LINE().symbol, 'entry');
+}
+
+/** Символ произвольной строки `<...>`: имя — первый токен строки. */
+function schLineSymbol(token: Token, detail: string): vscode.DocumentSymbol {
+  const inner = stripAngle(token.text ?? '');
+  return new vscode.DocumentSymbol(
+    tokenize(inner)[0] ?? inner,
+    detail,
+    vscode.SymbolKind.Field,
+    tokenRange(token),
+    tokenRange(token)
+  );
+}
+
+/** Убирает обрамляющие угловые скобки `<` и `>` из строки. */
+function stripAngle(text: string): string {
+  return text.replace(/^</, '').replace(/>$/, '');
+}
+
+/** Убирает обрамляющие двойные кавычки `"` из значения атрибута. */
+function stripQuotes(text: string): string {
+  return text.length >= 2 && text.startsWith('"') && text.endsWith('"')
+    ? text.slice(1, -1)
+    : text;
+}
+
 /**
  * Строит дерево символов документа `.sch` для панели Outline:
  * корень (файл) -> секции -> элементы (свойства, компоненты, провода).
+ * Резервный разбор на основе регулярных выражений.
  */
 function documentSymbols(document: vscode.TextDocument): vscode.DocumentSymbol[] {
   const lineCount = document.lineCount;
@@ -314,13 +671,36 @@ function entrySymbol(
     const eq = inner.indexOf('=');
     const name = eq >= 0 ? inner.slice(0, eq) : inner;
     const value = eq >= 0 ? inner.slice(eq + 1) : '';
-    return new vscode.DocumentSymbol(
+    const symbol = new vscode.DocumentSymbol(
       name,
       value,
       vscode.SymbolKind.Property,
       lineRange(index),
       lineRange(index)
     );
+    // структурированные свойства View/Grid — добавить разобранные поля
+    const fields = value.split(',');
+    if (
+      (name === 'View' && fields.length === 7) ||
+      (name === 'Grid' && fields.length === 3)
+    ) {
+      const names =
+        name === 'View'
+          ? ['x1', 'y1', 'x2', 'y2', 'zoom', 'scrollx', 'scrolly']
+          : ['stepx', 'stepy', 'show'];
+      names.forEach((field, i) => {
+        symbol.children.push(
+          new vscode.DocumentSymbol(
+            field,
+            fields[i],
+            vscode.SymbolKind.Property,
+            lineRange(index),
+            lineRange(index)
+          )
+        );
+      });
+    }
+    return symbol;
   }
 
   if (section === 'Wires') {

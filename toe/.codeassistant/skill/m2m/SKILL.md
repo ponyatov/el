@@ -1,1 +1,0 @@
-/home/dponyatov/m2m/SKILL.md

@@ -13,7 +13,9 @@
   ],
   "activationEvents": [
     "onLanguage:sch",
-    "onLanguage:cir"
+    "onLanguage:sym",
+    "onLanguage:cir",
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -28,6 +30,17 @@
           ".sch"
         ],
         "configuration": "./syntax/sch.language-configuration.json"
+      },
+      {
+        "id": "sym",
+        "aliases": [
+          "Qucs-S Symbol",
+          "sym"
+        ],
+        "extensions": [
+          ".sym"
+        ],
+        "configuration": "./syntax/sym.language-configuration.json"
       },
       {
         "id": "cir",
@@ -48,6 +61,11 @@
         "path": "./syntax/sch.tmLanguage.json"
       },
       {
+        "language": "sym",
+        "scopeName": "source.sym",
+        "path": "./syntax/sym.tmLanguage.json"
+      },
+      {
         "language": "cir",
         "scopeName": "source.cir",
         "path": "./syntax/cir.tmLanguage.json"
@@ -63,6 +81,10 @@
         "title": "TOE: Check .sch syntax"
       },
       {
+        "command": "toeHelper.checkSymSyntax",
+        "title": "TOE: Check .sym syntax"
+      },
+      {
         "command": "toeHelper.checkCirSyntax",
         "title": "TOE: Check .cir syntax"
       }
@@ -70,7 +92,7 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "antlr": "antlr4ts -visitor -o . src/sch/sch.g4 && antlr4ts -visitor -o . src/cir/cir.g4",
+    "antlr": "antlr4ts -visitor -o . src/sch/sch.g4 && antlr4ts -visitor -o . src/sym/sym.g4 && antlr4ts -visitor -o . src/cir/cir.g4",
     "compile": "npm run antlr && tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile",

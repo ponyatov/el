@@ -57,6 +57,10 @@ suite('TOE extension', () => {
       'нет команды toeHelper.checkSyntax'
     );
     assert.ok(
+      commands.includes('toeHelper.checkSymSyntax'),
+      'нет команды toeHelper.checkSymSyntax'
+    );
+    assert.ok(
       commands.includes('toeHelper.checkCirSyntax'),
       'нет команды toeHelper.checkCirSyntax'
     );
@@ -65,6 +69,11 @@ suite('TOE extension', () => {
   test('связывает .sch с языком sch', async () => {
     const document = await open('sch', 'valid.sch');
     assert.strictEqual(document.languageId, 'sch');
+  });
+
+  test('связывает .sym с языком sym', async () => {
+    const document = await open('sym', 'valid.sym');
+    assert.strictEqual(document.languageId, 'sym');
   });
 
   test('связывает .cir с языком cir', async () => {
@@ -80,6 +89,14 @@ suite('TOE extension', () => {
     assert.strictEqual(vscode.languages.getDiagnostics(document.uri).length, 0);
   });
 
+  test('корректный .sym не содержит диагностик', async () => {
+    const document = await open('sym', 'valid.sym');
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand('toeHelper.checkSymSyntax');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.strictEqual(vscode.languages.getDiagnostics(document.uri).length, 0);
+  });
+
   test('некорректный .cir содержит диагностики', async () => {
     const document = await open('cir', 'invalid.cir');
     await vscode.window.showTextDocument(document);
@@ -87,6 +104,16 @@ suite('TOE extension', () => {
     assert.ok(
       diagnostics.length > 0,
       'ожидались диагностики для некорректного .cir'
+    );
+  });
+
+  test('некорректный .sym содержит диагностики', async () => {
+    const document = await open('sym', 'invalid.sym');
+    await vscode.window.showTextDocument(document);
+    const diagnostics = await waitForDiagnostics(document.uri);
+    assert.ok(
+      diagnostics.length > 0,
+      'ожидались диагностики для некорректного .sym'
     );
   });
 });

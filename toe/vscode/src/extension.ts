@@ -8,11 +8,14 @@ import {
 } from 'antlr4ts';
 import { schLexer } from './sch/schLexer';
 import { schParser } from './sch/schParser';
+import { symLexer } from './sym/symLexer';
+import { symParser } from './sym/symParser';
 import { cirLexer } from './cir/cirLexer';
 import { cirParser } from './cir/cirParser';
 
 /** Идентификаторы языков из package.json (contributes.languages). */
 const SCH_LANGUAGE = 'sch';
+const SYM_LANGUAGE = 'sym';
 const CIR_LANGUAGE = 'cir';
 /** Источник диагностик, отображаемый в панели Problems. */
 const DIAGNOSTIC_SOURCE = 'toe';
@@ -20,10 +23,10 @@ const DIAGNOSTIC_SOURCE = 'toe';
 let diagnostics: vscode.DiagnosticCollection | undefined;
 
 /**
- * Вызывается при активации расширения (события `onLanguage:sch` и
- * `onLanguage:cir`). Регистрирует проверку синтаксиса `.sch`- и `.cir`-файлов
- * сгенерированными ANTLR4-парсерами из грамматик `src/sch/sch.g4` и
- * `src/cir/cir.g4`.
+ * Вызывается при активации расширения (события `onLanguage:sch`,
+ * `onLanguage:sym` и `onLanguage:cir`). Регистрирует проверку синтаксиса
+ * `.sch`-, `.sym`- и `.cir`-файлов сгенерированными ANTLR4-парсерами из
+ * грамматик `src/sch/sch.g4`, `src/sym/sym.g4` и `src/cir/cir.g4`.
  */
 export function activate(context: vscode.ExtensionContext): void {
   diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
@@ -35,6 +38,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     if (
       document.languageId !== SCH_LANGUAGE &&
+      document.languageId !== SYM_LANGUAGE &&
       document.languageId !== CIR_LANGUAGE
     ) {
       return;
@@ -59,6 +63,15 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       validate(editor.document);
       vscode.window.showInformationMessage('TOE: синтаксис .sch проверен');
+    }),
+    vscode.commands.registerCommand('toeHelper.checkSymSyntax', () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showWarningMessage('TOE: нет активного редактора');
+        return;
+      }
+      validate(editor.document);
+      vscode.window.showInformationMessage('TOE: синтаксис .sym проверен');
     }),
     vscode.commands.registerCommand('toeHelper.checkCirSyntax', () => {
       const editor = vscode.window.activeTextEditor;
@@ -87,6 +100,15 @@ export function activate(context: vscode.ExtensionContext): void {
     )
   );
 
+  // панель Outline: дерево символов для .sym-файлов
+  // (формат .sym — подмножество .sch: заголовок + секция <Symbol>)
+  context.subscriptions.push(
+    vscode.languages.registerDocumentSymbolProvider(
+      { language: SYM_LANGUAGE },
+      { provideDocumentSymbols: (document) => documentSymbols(document) }
+    )
+  );
+
   // панель Outline: дерево символов для .cir-файлов
   context.subscriptions.push(
     vscode.languages.registerDocumentSymbolProvider(
@@ -94,6 +116,16 @@ export function activate(context: vscode.ExtensionContext): void {
       { provideDocumentSymbols: (document) => cirDocumentSymbols(document) }
     )
   );
+
+  // панель Testing: тесты расширения запускаются в текущем окне VS Code,
+  // без скачивания и запуска отдельного Extension Host
+  try {
+    const { registerTestController } =
+      require('./test/controller') as typeof import('./test/controller');
+    registerTestController(context);
+  } catch {
+    // скомпилированные тесты недоступны (например, в упакованном расширении)
+  }
 }
 
 /**
@@ -147,6 +179,19 @@ function parseDiagnostics(document: vscode.TextDocument): vscode.Diagnostic[] {
     parser.addErrorListener(listener);
 
     parser.netlist();
+    return problems;
+  }
+
+  if (document.languageId === SYM_LANGUAGE) {
+    const lexer = new symLexer(CharStreams.fromString(text));
+    const parser = new symParser(new CommonTokenStream(lexer));
+
+    lexer.removeErrorListeners();
+    lexer.addErrorListener(listener);
+    parser.removeErrorListeners();
+    parser.addErrorListener(listener);
+
+    parser.symbol();
     return problems;
   }
 

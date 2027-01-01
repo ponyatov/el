@@ -55,7 +55,18 @@
         "options": {
           "cwd": "${workspaceFolder}/vscode"
         }
-      }
-
+    },
+    {
+        "type": "npm",
+        "script": "test",
+        "problemMatcher": [],
+            "group": {
+          "kind": "build",
+          "isDefault": true
+        },
+        "options": {
+          "cwd": "${workspaceFolder}/vscode"
+        }
+    }
     ]
 }

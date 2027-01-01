@@ -43,7 +43,8 @@ vscode/
 │   │   ├── cir.g4                # грамматика ANTLR4 (.cir)
 │   │   └── cir*.ts               # генерируется из cir.g4 (npm run antlr)
 │   └── test/
-│       ├── runTest.ts            # запуск тестов (@vscode/test-electron)
+│       ├── controller.ts         # контроллер тестов (панель Testing)
+│       ├── runTest.ts            # CLI-заглушка (тесты идут из Testing)
 │       └── suite/
 │           ├── index.ts          # Mocha-раннер
 │           └── extension.test.ts # тесты расширения
@@ -93,24 +94,29 @@ npm run antlr
 
 ## Тестирование
 
-Тесты расширения используют [`@vscode/test-electron`](https://github.com/microsoft/vscode-test)
-(Mocha): [`src/test/runTest.ts`](src/test/runTest.ts) скачивает VS Code и
-запускает Mocha-раннер [`src/test/suite/index.ts`](src/test/suite/index.ts),
-который выполняет тесты [`src/test/suite/extension.test.ts`](src/test/suite/extension.test.ts)
-в отдельном окне Extension Development Host.
+Тесты расширения написаны на [Mocha](https://mochajs.org/)
+([`src/test/suite/extension.test.ts`](src/test/suite/extension.test.ts)) и
+интегрированы с панелью **Testing** (Test Explorer) VS Code через
+[`src/test/controller.ts`](src/test/controller.ts). Контроллер тестов
+регистрируется в [`extension.ts`](src/extension.ts) и выполняет тесты **прямо в
+текущем окне VS Code** — без скачивания VS Code и без запуска отдельного
+Extension Development Host.
+
+Как запускать:
+
+1. Соберите проект: `npm run compile`.
+2. Откройте панель **Testing** (иконка колбы на Activity Bar).
+3. В дереве **TOE** выберите набор или отдельный тест и нажмите ▶ (Run).
 
 ```bash
-npm test          # pretest собирает проект, затем запускает out/test/runTest.js
-# эквивалентно:
-# node ./out/test/runTest.js
+npm run compile   # сборка (antlr + tsc) — тесты появляются в панели Testing
+npm test          # только напоминает, где запускать тесты (ничего не скачивает)
 ```
 
-Фикстуры (`.sch`/`.cir`/`.sym`) находятся в каталоге [`test/`](test/). При
-первом запуске VS Code для тестов скачивается в `.vscode-test/` (требуется
-доступ в сеть).
+Фикстуры (`.sch`/`.cir`/`.sym`) находятся в каталоге [`test/`](test/). Тесты
+выполняются в процессе текущего Extension Host, поэтому сеть не требуется.
 
-> Требуется Node.js 18+; версии `mocha`/`@vscode/test-electron` зафиксированы
-> совместимыми с Node 18.
+> Требуется Node.js 18+; версия `mocha` зафиксирована совместимой с Node 18.
 
 ## Отладка
 

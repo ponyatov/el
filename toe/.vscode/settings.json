@@ -1,13 +1,10 @@
 {
     // files
     "files.exclude": {
-        "doc/html": true, "**/node_modules": true,
         "**/__pycache__": true, "lib64": true, "lib/python*": true, "include": true,
         ".stfolder": true
     },
     "files.watcherExclude": {
-        "ref/**": true,
-        "_build/**": true, "target/**": true,
     },
     "files.associations": {
     },
@@ -46,22 +43,6 @@
     "[javascript]" : {
         "editor.defaultFormatter" : "esbenp.prettier-vscode",
         "editor.formatOnSave"     : false},
-
-    // clang-format
-    "clang-format.executable"     : "clang-format",
-    "clang-format.fallbackStyle"  : "Google",
-    "clang-format.style"          : "file",
-    "clang-format.assumeFilename" : ".clang-format",
-
-    // C++
-    "[c]"  : {
-        "editor.defaultFormatter" : "xaver.clang-format",
-        "editor.formatOnSave"     : false },
-    "[cpp]": {
-        "editor.defaultFormatter" : "xaver.clang-format",
-        "editor.formatOnSave"     : false },
-    // "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
-    // "C_Cpp.files.exclude": { "ref": true },
 
     // Python
     // "python.defaultInterpreterPath":  "${workspaceFolder}/bin/python3",

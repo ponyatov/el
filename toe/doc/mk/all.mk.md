@@ -2,7 +2,5 @@
 
 ```Makefile
 .PHONY: all run
-all: bin/$(APP)
-run: bin/$(APP) $(F)
-	$^
+all:
 ```

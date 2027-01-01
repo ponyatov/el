@@ -1,3 +1,5 @@
+# Учебники
+
 RF += ref/pdf/toe_tpu.pdf
 ref/pdf/toe_tpu.pdf:
 	$(CURL) $@ https://portal.tpu.ru/SHARED/a/AGS/teaching/books/textbook.pdf
@@ -26,7 +28,7 @@ RF += ref/pdf/bessonov_chains.pdf
 ref/pdf/bessonov_chains.pdf:
 	$(CURL) $@ https://urss.ru/PDF/add_ru/189965-1.pdf
 
-## Задачники (доступны онлайн)
+## Задачники
 
 RF += ref/pdf/tasks_tpu.pdf
 ref/pdf/tasks_tpu.pdf:

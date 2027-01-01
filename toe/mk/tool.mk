@@ -1,4 +1,4 @@
-CURL   = curl -L -o
+CURL   = curl -L -k -o
 GITREF = git clone -o gh --depth 1
 PY     = $(or $(wildcard bin/python3),/usr/bin/python3)
 PIP    = $(or $(wildcard bin/pip3),/usr/bin/pip3)

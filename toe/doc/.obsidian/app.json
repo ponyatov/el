@@ -1,0 +1,13 @@
+{
+  "defaultViewMode": "source",
+  "livePreview": false,
+  "newFileLocation": "current",
+  "attachmentFolderPath": "./",
+  "alwaysUpdateLinks": true,
+  "pdfExportSettings": {
+    "pageSize": "A5",
+    "landscape": true,
+    "margin": "1",
+    "downscalePercent": 93
+  }
+}

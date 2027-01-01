@@ -7,8 +7,9 @@ parser grammar schParser;
 //   axes.Y = top-down              -> ось Y направлена вниз (экранная СК)
 //   coord:unit.geometric = mil/10  -> единица координат mil/10 (10 mil = 0.254 mm)
 //
-// Лексер: schLexer.g4 (режим COMPONENTS_MODE разбирает строки компонентов
-// на отдельные токены, чтобы атрибуты были доступны в дереве разбора).
+// Лексер: schLexer.g4 (режимы COMPONENTS_MODE и WIRES_MODE разбирают строки
+// компонентов и проводников на отдельные поля, чтобы атрибуты и поля были
+// доступны в дереве разбора).
 
 options { tokenVocab=schLexer; }
 
@@ -114,8 +115,27 @@ visible : INT ;
 // <Wires> ... </Wires> — проводники (электрические соединения).
 wires : OPEN_WIRES wire* CLOSE_WIRES ;
 
-// строка проводника <x1 y1 x2 y2 "метка" ...>
-wire : WIRE ;
+// строка проводника разбирается на поля (модель sch.m:
+// Wires[ <x1 y1 x2 y2 label labelx labely unknown start_voltage
+//           (color line_width)?> ]):
+//   x1,y1,x2,y2   — координаты концов (coord);
+//   label         — метка цепи (string);
+//   labelx,labely — координаты отрисовки метки (coord);
+//   unknown       — резервное поле;
+//   start_voltage — начальное напряжение (string<number>);
+//   color,line_width — необязательные цвет (0|#RGB) и толщина линии (int)
+wire
+    : WLT x1=WINT y1=WINT x2=WINT y2=WINT label=WSTRING
+      labelx=WINT labely=WINT unknown=WINT start_voltage=WSTRING
+      color? line_width? WGT
+    ;
+
+// цвет проводника: 0 (цвет по умолчанию) или #RGB
+color : WINT | WCOLOR ;
+
+// толщина линии проводника (задаётся только вместе с цветом);
+// единица = mil/10 (как и coord), поэтому line_width=2 значит 20 mil
+line_width : WINT ;
 
 // <Diagrams> ... </Diagrams> — графики/диаграммы результатов моделирования.
 diagrams : OPEN_DIAGRAMS entry* CLOSE_DIAGRAMS ;

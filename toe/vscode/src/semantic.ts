@@ -15,7 +15,7 @@ import { cirLexer } from './cir/cirLexer';
  *
  * Провайдер накладывается поверх базовой TextMate-грамматики (пакет
  * `syntax/*.tmLanguage.json`): токены, для которых тип не назначен (грубые
- * строки `WIRE`, `SECTION_LINE`, `SYM_OTHER`), остаются на подсветке базовой
+ * строки `SECTION_LINE`, `SYM_OTHER`), остаются на подсветке базовой
  * грамматики.
  */
 
@@ -146,7 +146,7 @@ function lex(lexer: { nextToken(): Token; removeErrorListeners(): void }): Token
  * TextMate-грамматике `syntax/sch.tmLanguage.json`); элементы <Symbol> —
  * функции; компоненты: тип — type, RefDes — variable(declaration),
  * координаты/флаги — number, значения атрибутов — string. Грубые токены
- * WIRE/SECTION_LINE/SYM_OTHER не размечиваются и остаются на базовой
+ * SECTION_LINE/SYM_OTHER не размечиваются и остаются на базовой
  * TextMate-грамматике.
  */
 export function schSemanticTokens(text: string): vscode.SemanticTokens {
@@ -232,7 +232,16 @@ export function schSemanticTokens(text: string): vscode.SemanticTokens {
         break;
       case schLexer.INT:
       case schLexer.FIELDS_NUMBER:
+      case schLexer.WINT:
         spans.push(span(token, 'number'));
+        break;
+      case schLexer.WSTRING:
+      case schLexer.WCOLOR:
+        spans.push(span(token, 'string'));
+        break;
+      case schLexer.WLT:
+      case schLexer.WGT:
+        spans.push(span(token, 'operator'));
         break;
       case schLexer.IDENT:
         spans.push(
@@ -249,7 +258,7 @@ export function schSemanticTokens(text: string): vscode.SemanticTokens {
         identCount++;
         break;
       default:
-        // WIRE / SECTION_LINE / SYM_OTHER — оставить базовой грамматике
+        // SECTION_LINE / SYM_OTHER — оставить базовой грамматике
         break;
     }
   }

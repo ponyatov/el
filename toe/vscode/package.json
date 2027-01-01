@@ -73,6 +73,26 @@
     ],
     "commands": [
     ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "toePanel",
+          "title": "TOE",
+          "icon": "./logo.svg"
+        }
+      ]
+    },
+    "views": {
+      "toePanel": [
+        {
+          "type": "webview",
+          "id": "toe.schematicView",
+          "name": "Схема",
+          "contextualTitle": "TOE",
+          "when": "toe.schematicViewVisible"
+        }
+      ]
+    },
     "configuration": {
       "title": "TOE",
       "properties": {
@@ -80,7 +100,7 @@
           "type": "number",
           "default": 300,
           "minimum": 0,
-          "description": "Таймаут в секундах, после которого вкладка текстового редактора без фокуса автоматически закрывается. Значение 0 отключает авто-закрытие"
+          "description": "Таймаут в секундах, после которого вкладка текстового редактора без фокуса автоматически закрывается. Закреплённые (pinned) вкладки не закрываются. Значение 0 отключает авто-закрытие"
         }
       }
     }

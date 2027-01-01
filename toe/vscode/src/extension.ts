@@ -31,9 +31,10 @@ import {
   schSemanticTokens,
   symSemanticTokens,
 } from './semantic';
+import { setupSchematicView } from './render';
 
 /** Идентификаторы языков из package.json (contributes.languages). */
-const SCH_LANGUAGE = 'sch';
+export const SCH_LANGUAGE = 'sch';
 const SYM_LANGUAGE = 'sym';
 const CIR_LANGUAGE = 'cir';
 /** Источник диагностик, отображаемый в панели Problems. */
@@ -66,11 +67,7 @@ export function activate(context: vscode.ExtensionContext): void {
     if (diagnostics === undefined) {
       return;
     }
-    if (
-      document.languageId !== SCH_LANGUAGE &&
-      document.languageId !== SYM_LANGUAGE &&
-      document.languageId !== CIR_LANGUAGE
-    ) {
+    if (!isSupportedLanguage(document.languageId)) {
       return;
     }
     diagnostics.set(document.uri, parseDiagnostics(document));
@@ -171,6 +168,10 @@ export function activate(context: vscode.ExtensionContext): void {
       SEMANTIC_LEGEND
     )
   );
+
+  // док-панель «Схема»: векторный рендер проводников (секция <Wires>)
+  // активной .sch-схемы (см. contributes.viewsContainers/views в package.json)
+  setupSchematicView(context);
 
   // авто-закрытие вкладок текстового редактора, которые не получали фокус
   // дольше заданного в настройках времени (по умолчанию — 300 секунд;
@@ -549,17 +550,187 @@ function schSymbolEntrySymbol(ctx: SymbolEntryContext): vscode.DocumentSymbol {
 
 /** Символ строки проводника секции <Wires>. */
 function schWireSymbol(ctx: WireContext): vscode.DocumentSymbol {
-  const token = ctx.WIRE().symbol;
-  const inner = stripAngle(token.text ?? '');
-  const t = tokenize(inner);
-  const label = t.length >= 4 ? `${t[0]} ${t[1]} → ${t[2]} ${t[3]}` : inner;
+  const label =
+    `${ctx._x1.text} ${ctx._y1.text} → ${ctx._x2.text} ${ctx._y2.text}`;
   return new vscode.DocumentSymbol(
     label,
     'wire',
     vscode.SymbolKind.Field,
-    tokenRange(token),
-    tokenRange(token)
+    contextRange(ctx),
+    tokenRange(ctx.WLT().symbol)
   );
+}
+
+/**
+ * Отрезок проводника секции <Wires> — электрическое соединение схемы.
+ *
+ * Координаты заданы в единицах схемы Qucs (см. модель
+ * `.codeassistant/skills/el/qucs/sch.m`):
+ *  - `coord:unit.geometric = mil/10` — 1 единица координат = 10 mil;
+ *  - `axes.Y = top-down` — ось Y направлена вниз (экранная СК, как в SVG).
+ */
+export interface SchWire {
+  /** координата X начала, единицы схемы */
+  x1: number;
+  /** координата Y начала, единицы схемы */
+  y1: number;
+  /** координата X конца, единицы схемы */
+  x2: number;
+  /** координата Y конца, единицы схемы */
+  y2: number;
+  /** метка цепи (label) или пустая строка */
+  label: string;
+  /** координата X отрисовки метки (labelx), единицы схемы; задана при метке */
+  labelX?: number;
+  /** координата Y отрисовки метки (labely), единицы схемы; задана при метке */
+  labelY?: number;
+  /** цвет проводника (напр. '#ff0000'); не задан — цвет по умолчанию (0) */
+  color?: string;
+  /** толщина линии проводника; задаётся только вместе с цветом */
+  lineWidth?: number;
+}
+
+/**
+ * Извлекает проводники секции <Wires> .sch-документа по ANTLR-дереву
+ * разбора. Координаты возвращаются в единицах схемы (см. {@link SchWire}).
+ * При ошибке разбора используется резервный regex-разбор
+ * ({@link regexWires}).
+ */
+export function schWires(document: vscode.TextDocument): SchWire[] {
+  const wires: SchWire[] = [];
+  try {
+    const lexer = new schLexer(CharStreams.fromString(document.getText()));
+    const parser = new schParser(new CommonTokenStream(lexer));
+    lexer.removeErrorListeners();
+    parser.removeErrorListeners();
+
+    const tree = parser.schematic();
+    for (const sectionCtx of tree.section()) {
+      const wiresCtx = sectionCtx.wires();
+      if (!wiresCtx) {
+        continue;
+      }
+      for (const wireCtx of wiresCtx.wire()) {
+        const wire = wireFromContext(wireCtx);
+        if (wire) {
+          wires.push(wire);
+        }
+      }
+    }
+    return wires;
+  } catch {
+    // при неудачном разборе — резервный разбор регулярными выражениями
+    return regexWires(document.getText());
+  }
+}
+
+/**
+ * Строит {@link SchWire} по полям разобранной строки проводника.
+ * Возвращает `undefined`, если координаты не являются числами.
+ */
+function wireFromContext(ctx: WireContext): SchWire | undefined {
+  const x1 = Number(ctx._x1.text);
+  const y1 = Number(ctx._y1.text);
+  const x2 = Number(ctx._x2.text);
+  const y2 = Number(ctx._y2.text);
+  if (![x1, y1, x2, y2].every((value) => Number.isFinite(value))) {
+    return undefined;
+  }
+  const label = stripQuotes(ctx._label.text ?? '');
+  const wire: SchWire = {
+    x1,
+    y1,
+    x2,
+    y2,
+    label,
+  };
+  // координаты отрисовки метки (labelx,labely) — задаются при наличии метки
+  if (label) {
+    const labelX = Number(ctx._labelx.text);
+    const labelY = Number(ctx._labely.text);
+    if (Number.isFinite(labelX)) {
+      wire.labelX = labelX;
+    }
+    if (Number.isFinite(labelY)) {
+      wire.labelY = labelY;
+    }
+  }
+  // цвет: 0 — по умолчанию (атрибут не задаётся), #RGB — заданный
+  const color = ctx.color()?.WCOLOR();
+  if (color) {
+    wire.color = color.text;
+  }
+  // толщина линии задаётся только вместе с цветом
+  const width = ctx.line_width();
+  if (width) {
+    const value = Number(width.WINT().text);
+    if (Number.isFinite(value)) {
+      wire.lineWidth = value;
+    }
+  }
+  return wire;
+}
+
+/**
+ * Разбирает строку проводника `<x1 y1 x2 y2 "метка" ...>` в {@link SchWire}.
+ * Возвращает `undefined`, если строка не содержит четырёх числовых координат.
+ */
+function parseWireText(text: string): SchWire | undefined {
+  const tokens = tokenize(stripAngle(text));
+  if (tokens.length < 4) {
+    return undefined;
+  }
+  const coords = tokens.slice(0, 4).map((value) => Number(value));
+  if (coords.some((value) => !Number.isFinite(value))) {
+    return undefined;
+  }
+  const label = tokens[4] ?? '';
+  const wire: SchWire = {
+    x1: coords[0],
+    y1: coords[1],
+    x2: coords[2],
+    y2: coords[3],
+    label,
+  };
+  // поля: [x1 y1 x2 y2 label labelx labely unknown start_voltage color line_width]
+  // координаты отрисовки метки (labelx,labely) — задаются при наличии метки
+  if (label && label !== '""') {
+    const labelX = Number(tokens[5]);
+    const labelY = Number(tokens[6]);
+    if (Number.isFinite(labelX)) {
+      wire.labelX = labelX;
+    }
+    if (Number.isFinite(labelY)) {
+      wire.labelY = labelY;
+    }
+  }
+  const color = tokens[9];
+  if (color && color !== '0') {
+    wire.color = color;
+  }
+  const width = Number(tokens[10]);
+  if (tokens[10] !== undefined && Number.isFinite(width)) {
+    wire.lineWidth = width;
+  }
+  return wire;
+}
+
+/** Резервный разбор секции <Wires> регулярными выражениями. */
+function regexWires(text: string): SchWire[] {
+  const wires: SchWire[] = [];
+  const section = /<Wires>([\s\S]*?)<\/Wires>/.exec(text);
+  if (!section) {
+    return wires;
+  }
+  const re = /<[^<>\r\n]+>/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(section[1])) !== null) {
+    const wire = parseWireText(match[0]);
+    if (wire) {
+      wires.push(wire);
+    }
+  }
+  return wires;
 }
 
 /** Символ строки-элемента секции <Diagrams> / <Paintings>. */
@@ -972,8 +1143,9 @@ function tokenize(text: string): string[] {
  * не получали фокус дольше заданного времени. Фокус отслеживается по
  * активному редактору (`onDidChangeActiveTextEditor`) и по факту открытия
  * документа. Периодически проверяются все вкладки (`tabGroups`), и те из них,
- * что давно не были активны, закрываются. Вкладка с несохранёнными
- * изменениями не закрывается, чтобы не потерять данные.
+ * что давно не были активны, закрываются. Закреплённые (pinned) вкладки и
+ * вкладки с несохранёнными изменениями не закрываются, чтобы не потерять
+ * данные и не сбросить пользовательскую фиксацию вкладок.
  *
  * Настройка: `toe.autoCloseTabs` — таймаут в секундах (по умолчанию `300`);
  * значение `0` отключает авто-закрытие.
@@ -1049,8 +1221,8 @@ function autoCloseConfig(): { enabled: boolean; timeoutMs: number } {
 
 /**
  * Закрывает вкладки текстового редактора, которые не получали фокус дольше
- * заданного таймаута. Активная вкладка и вкладки с несохранёнными
- * изменениями не закрываются.
+ * заданного таймаута. Активная вкладка, закреплённые (pinned) вкладки и
+ * вкладки с несохранёнными изменениями не закрываются.
  */
 function closeStaleTabs(): void {
   const { enabled, timeoutMs } = autoCloseConfig();
@@ -1064,6 +1236,11 @@ function closeStaleTabs(): void {
     for (const tab of group.tabs) {
       const input = tab.input;
       if (!(input instanceof vscode.TabInputText)) {
+        continue;
+      }
+      // закреплённые (pinned) вкладки не закрываются автоматически
+      if (tab.isPinned) {
+        lastFocusTime.set(input.uri.toString(), now);
         continue;
       }
       const key = input.uri.toString();
@@ -1092,6 +1269,15 @@ function closeStaleTabs(): void {
       lastFocusTime.delete(key);
     }
   }
+}
+
+/** Является ли язык документа поддерживаемым расширением (.sch/.sym/.cir). */
+export function isSupportedLanguage(languageId: string | undefined): boolean {
+  return (
+    languageId === SCH_LANGUAGE ||
+    languageId === SYM_LANGUAGE ||
+    languageId === CIR_LANGUAGE
+  );
 }
 
 /** Вызывается при деактивации расширения. */

@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { schWires } from '../../extension';
 
 /** Идентификатор расширения из package.json (`publisher.name`). */
 const EXTENSION_ID = 'dponyatov.toe';
@@ -128,6 +129,23 @@ suite('TOE extension', () => {
     assert.ok(
       gnd!.children.some((child) => child.name === 'x'),
       'нет атрибута x у GND'
+    );
+  });
+
+  test('разбирает проводники секции Wires .sch-схемы', async () => {
+    const document = await open('sch', 'components.sch');
+    const wires = schWires(document);
+
+    assert.strictEqual(wires.length, 2, 'ожидались два проводника');
+    assert.deepStrictEqual(
+      wires[0],
+      { x1: 220, y1: 190, x2: 220, y2: 210, label: '' },
+      'неверные координаты первого проводника'
+    );
+    assert.deepStrictEqual(
+      wires[1],
+      { x1: 220, y1: 270, x2: 220, y2: 320, label: '' },
+      'неверные координаты второго проводника'
     );
   });
 

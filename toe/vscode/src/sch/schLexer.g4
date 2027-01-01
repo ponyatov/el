@@ -13,11 +13,14 @@ lexer grammar schLexer;
 //   <Diagrams>    ... </Diagrams>    — графики/диаграммы (Diagrams)
 //   <Paintings>   ... </Paintings>   — оформление чертежа (Paintings)
 //
-// Секции <Symbol> и <Components> разбираются в отдельных режимах лексера:
+// Секции <Symbol>, <Components> и <Wires> разбираются в отдельных режимах:
 //   SYMBOL_MODE     — строки-элементы символа (.ID, .PortSym, Line, ...);
 //   COMPONENTS_MODE — строки компонентов на отдельные токены (тип, имя,
 //                     координаты, атрибуты), чтобы атрибуты были доступны
-//                     в дереве разбора.
+//                     в дереве разбора;
+//   WIRES_MODE      — строки проводников на отдельные поля (координаты,
+//                     метка цепи, смещения, начальное напряжение и
+//                     необязательные цвет и толщина линии).
 
 // заголовок: <Qucs Schematic 26.2.0>
 HEADER : '<Qucs Schematic ' [0-9]+ ('.' [0-9]+)* '>' ;
@@ -26,17 +29,13 @@ HEADER : '<Qucs Schematic ' [0-9]+ ('.' [0-9]+)* '>' ;
 OPEN_PROPERTIES : '<Properties>' -> pushMode(PROPERTIES_MODE) ;
 OPEN_SYMBOL     : '<Symbol>' -> pushMode(SYMBOL_MODE) ;
 OPEN_COMPONENTS : '<Components>' -> pushMode(COMPONENTS_MODE) ;
-OPEN_WIRES      : '<Wires>' ;
+OPEN_WIRES      : '<Wires>' -> pushMode(WIRES_MODE) ;
 OPEN_DIAGRAMS   : '<Diagrams>' ;
 OPEN_PAINTINGS  : '<Paintings>' ;
 
-// закрывающие теги секций (тег Properties — в режиме PROPERTIES_MODE)
-CLOSE_WIRES      : '</Wires>' ;
+// закрывающие теги секций (теги Properties/Wires — в одноимённых режимах)
 CLOSE_DIAGRAMS   : '</Diagrams>' ;
 CLOSE_PAINTINGS  : '</Paintings>' ;
-
-// проводник <x1 y1 x2 y2 "метка" ...> — начинается с координаты
-WIRE : '<' '-'? [0-9] ~[<>\r\n]* '>' ;
 
 // строка-элемент секций Diagrams / Paintings (в т.ч. Line/Text/Rectangle),
 // а также любой другой элемент, не разобранный явными правилами
@@ -145,3 +144,35 @@ FIELDS_NUMBER : '-'? [0-9]+ ('.' [0-9]+)? ;
 
 // пробелы внутри строки полей
 WS_F : [ \t\r\n]+ -> skip ;
+
+// ---------------------------------------------------------------------------
+// РЕЖИМ СЕКЦИИ <Wires>
+// Строка проводника разбирается на отдельные поля, чтобы координаты, метка
+// цепи и необязательные цвет и толщина линии были доступны в дереве разбора
+// — аналогично режиму COMPONENTS_MODE.
+// Модель (sch.m): Wires[ <x1 y1 x2 y2 label labelx labely unknown
+//                    start_voltage (color line_width)?> ]
+// ---------------------------------------------------------------------------
+mode WIRES_MODE;
+
+// закрывающий тег секции — возврат в основной режим
+CLOSE_WIRES : '</Wires>' -> popMode ;
+
+// открывающая '<' и закрывающая '>' угловые скобки строки проводника
+WLT : '<' ;
+WGT : '>' ;
+
+// строка в двойных кавычках: метка цепи (label) или начальное напряжение
+// (start_voltage, string<number>, напр. "0")
+WSTRING : '"' ~["\r\n]* '"' ;
+
+// цвет проводника #RGB (0 — цвет по умолчанию — разбирается как WINT)
+WCOLOR : '#' [0-9A-Fa-f]+ ;
+
+// целое число: координаты x1 y1 x2 y2, координаты метки labelx labely,
+// резервное поле unknown, цвет 0, толщина линии line_width
+// единица = mil/10, поэтому line_width=2 значит 20 mil
+WINT : '-'? [0-9]+ ;
+
+// пробелы внутри секции проводников
+WS_W : [ \t\r\n]+ -> skip ;

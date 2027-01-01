@@ -55,3 +55,10 @@ $ QT_QPA_PLATFORMTHEME= qucs-s &
 Нарисованную схему сохраните в файл
 - через меню File > Save as...
 - `~/el/toe/lib/hello/hello.sch`
+
+Файл схемы имеет текстовый формат, немного напоминающий XML. В составе проекте поддержки для этой книги поставляется расширение для 
+- VSCode, которое вы можете включить через
+- `Ctrl+Shift+P`
+- `Developer: Install Extension from Location...`
+- `~/el/vscode`
+- 

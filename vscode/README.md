@@ -23,7 +23,9 @@
 - **`.sch` (Qucs Schematic)** — заголовок `<Qucs Schematic 26.2.0>`, секции
   `Properties / Symbol / Components / Wires / Diagrams / Paintings`, строковые
   значения в кавычках (с `\n`), числа координат, цвета `#RRGGBB`,
-  типы компонентов и имена экземпляров.
+  типы компонентов и имена экземпляров. В секции `Symbol` распознаются
+  условное обозначение `.ID`, порт `.PortSym` и графические примитивы
+  `Line / EArc / Rectangle / Ellipse / Text`.
 - **`.lib` (Qucs Library)** — заголовок `<Qucs Library 1.0 "имя">`, XML-теги и
   атрибуты, блочные комментарии `<!-- -->`, примитивы символов
   (`Line/Arc/Rectangle/Ellipse/Text/Port`), а также SPICE-нетлист внутри

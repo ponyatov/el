@@ -68,6 +68,13 @@
     ],
     "description": "Порт символа (.PortSym x y n 0 name)"
   },
+  ".ID": {
+    "prefix": "id",
+    "body": [
+      "<.ID ${1:x} ${2:y} ${3:RefDes} \"${4:property=value=...}\">"
+    ],
+    "description": "Условное обозначение и позиция символа (.ID x y RefDes \"свойства\")"
+  },
   "Components section": {
     "prefix": "components",
     "body": [
@@ -138,6 +145,13 @@
       "<Line ${1:x1} ${2:y1} ${3:x2} ${4:y2} 0 #${5:color} ${6:linewidth} 0 0>"
     ],
     "description": "Линия (Paintings)"
+  },
+  "EArc": {
+    "prefix": "earc",
+    "body": [
+      "<EArc ${1:x1} ${2:y1} ${3:x2} ${4:y2} 0 #${5:color} ${6:linewidth} 0 ${7:start} ${8:span}>"
+    ],
+    "description": "Эллиптическая дуга (Symbol/Paintings)"
   },
   "Rectangle": {
     "prefix": "rectangle",

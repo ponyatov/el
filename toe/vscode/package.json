@@ -1,0 +1,33 @@
+{
+  "name": "toe-helper",
+  "displayName": "TOE Helper",
+  "description": "Минимальное расширение VS Code на TypeScript",
+  "version": "0.0.1",
+  "publisher": "dponyatov",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "toeHelper.helloWorld",
+        "title": "TOE: Hello World"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/vscode": "^1.75.0",
+    "typescript": "^5.3.0"
+  }
+}

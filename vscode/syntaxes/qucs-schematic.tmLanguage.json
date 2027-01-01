@@ -75,7 +75,28 @@
         "2": { "name": "entity.name.tag.section.qucs" },
         "3": { "name": "punctuation.definition.tag.end.qucs" }
       },
-      "patterns": [{ "include": "#portsym-line" }]
+      "patterns": [
+        { "include": "#portsym-line" },
+        { "include": "#id-line" },
+        { "include": "#painting-line" }
+      ]
+    },
+    "id-line": {
+      "begin": "^(<)(\\.ID)",
+      "end": "(>)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.qucs" },
+        "2": { "name": "support.type.id.qucs" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.end.qucs" }
+      },
+      "contentName": "meta.id.qucs",
+      "patterns": [
+        { "include": "#number" },
+        { "include": "#string" },
+        { "match": "[A-Za-z_][\\w.]*", "name": "variable.other.instance.qucs" }
+      ]
     },
     "portsym-line": {
       "begin": "^(<)(\\.PortSym)",

@@ -72,23 +72,18 @@
       }
     ],
     "commands": [
-      {
-        "command": "toeHelper.helloWorld",
-        "title": "TOE: Hello World"
-      },
-      {
-        "command": "toeHelper.checkSyntax",
-        "title": "TOE: Check .sch syntax"
-      },
-      {
-        "command": "toeHelper.checkSymSyntax",
-        "title": "TOE: Check .sym syntax"
-      },
-      {
-        "command": "toeHelper.checkCirSyntax",
-        "title": "TOE: Check .cir syntax"
+    ],
+    "configuration": {
+      "title": "TOE",
+      "properties": {
+        "toe.autoCloseTabs": {
+          "type": "number",
+          "default": 300,
+          "minimum": 0,
+          "description": "Таймаут в секундах, после которого вкладка текстового редактора без фокуса автоматически закрывается. Значение 0 отключает авто-закрытие"
+        }
       }
-    ]
+    }
   },
   "configurationDefaults": {
     "[sch]": {

@@ -38,8 +38,18 @@ const SYM_LANGUAGE = 'sym';
 const CIR_LANGUAGE = 'cir';
 /** Источник диагностик, отображаемый в панели Problems. */
 const DIAGNOSTIC_SOURCE = 'toe';
+/** Ключ настройки авто-закрытия неактивных вкладок редактора (секунды). */
+const AUTOCLOSE_SETTING = 'toe.autoCloseTabs';
+/** Таймаут авто-закрытия вкладок по умолчанию (секунды). */
+const AUTOCLOSE_DEFAULT_SECONDS = 300;
+/** Период фоновой проверки неактивных вкладок (мс). */
+const AUTOCLOSE_POLL_MS = 30_000;
 
 let diagnostics: vscode.DiagnosticCollection | undefined;
+/** Время последнего получения фокуса документом (uri -> Date.now(), мс). */
+const lastFocusTime = new Map<string, number>();
+/** Таймер периодической проверки неактивных вкладок. */
+let autoCloseTimer: NodeJS.Timeout | undefined;
 
 /**
  * Вызывается при активации расширения (события `onLanguage:sch`,
@@ -161,6 +171,11 @@ export function activate(context: vscode.ExtensionContext): void {
       SEMANTIC_LEGEND
     )
   );
+
+  // авто-закрытие вкладок текстового редактора, которые не получали фокус
+  // дольше заданного в настройках времени (по умолчанию — 300 секунд;
+  // значение 0 отключает авто-закрытие)
+  setupAutoCloseTabs(context);
 
   // панель Testing: тесты расширения запускаются в текущем окне VS Code,
   // без скачивания и запуска отдельного Extension Host
@@ -950,6 +965,133 @@ function tokenize(text: string): string[] {
     tokens.push(match[1] !== undefined ? match[1] : match[2]);
   }
   return tokens;
+}
+
+/**
+ * Настраивает автоматическое закрытие вкладок текстового редактора, которые
+ * не получали фокус дольше заданного времени. Фокус отслеживается по
+ * активному редактору (`onDidChangeActiveTextEditor`) и по факту открытия
+ * документа. Периодически проверяются все вкладки (`tabGroups`), и те из них,
+ * что давно не были активны, закрываются. Вкладка с несохранёнными
+ * изменениями не закрывается, чтобы не потерять данные.
+ *
+ * Настройка: `toe.autoCloseTabs` — таймаут в секундах (по умолчанию `300`);
+ * значение `0` отключает авто-закрытие.
+ */
+function setupAutoCloseTabs(context: vscode.ExtensionContext): void {
+  const touch = (editor: vscode.TextEditor | undefined): void => {
+    if (editor) {
+      lastFocusTime.set(editor.document.uri.toString(), Date.now());
+    }
+  };
+
+  // отметить время открытия уже открытых документов как текущее
+  vscode.workspace.textDocuments.forEach((document) =>
+    lastFocusTime.set(document.uri.toString(), Date.now())
+  );
+  touch(vscode.window.activeTextEditor);
+
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor(touch),
+    vscode.workspace.onDidOpenTextDocument((document) =>
+      lastFocusTime.set(document.uri.toString(), Date.now())
+    ),
+    vscode.workspace.onDidCloseTextDocument((document) =>
+      lastFocusTime.delete(document.uri.toString())
+    )
+  );
+
+  const restart = (): void => {
+    if (autoCloseTimer) {
+      clearInterval(autoCloseTimer);
+      autoCloseTimer = undefined;
+    }
+    if (autoCloseConfig().enabled) {
+      autoCloseTimer = setInterval(closeStaleTabs, AUTOCLOSE_POLL_MS);
+      autoCloseTimer.unref();
+    }
+  };
+
+  restart();
+
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration(AUTOCLOSE_SETTING)) {
+        restart();
+      }
+    }),
+    new vscode.Disposable(() => {
+      if (autoCloseTimer) {
+        clearInterval(autoCloseTimer);
+        autoCloseTimer = undefined;
+      }
+    }),
+    vscode.commands.registerCommand('toeHelper.toggleAutoCloseTabs', async () => {
+      const config = vscode.workspace.getConfiguration();
+      const current = config.get<number>(AUTOCLOSE_SETTING, AUTOCLOSE_DEFAULT_SECONDS);
+      const enabled = current > 0;
+      const next = enabled ? 0 : AUTOCLOSE_DEFAULT_SECONDS;
+      await config.update(AUTOCLOSE_SETTING, next, vscode.ConfigurationTarget.Global);
+      vscode.window.showInformationMessage(
+        `TOE: авто-закрытие неактивных вкладок ${enabled ? 'выключено' : 'включено'}`
+      );
+    })
+  );
+}
+
+/** Читает настройку авто-закрытия вкладок и переводит секунды в миллисекунды. */
+function autoCloseConfig(): { enabled: boolean; timeoutMs: number } {
+  const config = vscode.workspace.getConfiguration();
+  const seconds = config.get<number>(AUTOCLOSE_SETTING, AUTOCLOSE_DEFAULT_SECONDS);
+  const enabled = seconds > 0;
+  return { enabled, timeoutMs: Math.max(seconds, 0) * 1000 };
+}
+
+/**
+ * Закрывает вкладки текстового редактора, которые не получали фокус дольше
+ * заданного таймаута. Активная вкладка и вкладки с несохранёнными
+ * изменениями не закрываются.
+ */
+function closeStaleTabs(): void {
+  const { enabled, timeoutMs } = autoCloseConfig();
+  if (!enabled) {
+    return;
+  }
+  const now = Date.now();
+  const activeUri = vscode.window.activeTextEditor?.document.uri.toString();
+
+  for (const group of vscode.window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      const input = tab.input;
+      if (!(input instanceof vscode.TabInputText)) {
+        continue;
+      }
+      const key = input.uri.toString();
+      if (key === activeUri) {
+        lastFocusTime.set(key, now);
+        continue;
+      }
+      const last = lastFocusTime.get(key);
+      // вкладка ещё не наблюдалась — дать ей полный таймаут
+      if (last === undefined) {
+        lastFocusTime.set(key, now);
+        continue;
+      }
+      if (now - last < timeoutMs) {
+        continue;
+      }
+      // не закрывать вкладку с несохранёнными изменениями
+      const document = vscode.workspace.textDocuments.find(
+        (doc) => doc.uri.toString() === key
+      );
+      if (document && document.isDirty) {
+        lastFocusTime.set(key, now);
+        continue;
+      }
+      void vscode.window.tabGroups.close(tab);
+      lastFocusTime.delete(key);
+    }
+  }
 }
 
 /** Вызывается при деактивации расширения. */

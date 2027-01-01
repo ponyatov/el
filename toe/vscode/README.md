@@ -39,9 +39,18 @@ vscode/
 │   ├── sch/
 │   │   ├── sch.g4                # грамматика ANTLR4 (.sch)
 │   │   └── sch*.ts               # генерируется из sch.g4 (npm run antlr)
-│   └── cir/
-│       ├── cir.g4                # грамматика ANTLR4 (.cir)
-│       └── cir*.ts               # генерируется из cir.g4 (npm run antlr)
+│   ├── cir/
+│   │   ├── cir.g4                # грамматика ANTLR4 (.cir)
+│   │   └── cir*.ts               # генерируется из cir.g4 (npm run antlr)
+│   └── test/
+│       ├── runTest.ts            # запуск тестов (@vscode/test-electron)
+│       └── suite/
+│           ├── index.ts          # Mocha-раннер
+│           └── extension.test.ts # тесты расширения
+├── test/                         # фикстуры для тестов (.sch/.cir/.sym)
+│   ├── sch/
+│   ├── cir/
+│   └── sym/
 └── .vscode/                      # конфигурация отладки расширения
     ├── launch.json               # запуск Extension Host (F5)
     └── tasks.json                # генерация парсера + фоновая сборка tsc --watch
@@ -81,6 +90,27 @@ npm run antlr
 `.sch`/`.cir`-документ запускает соответствующие лексер и парсер. Сообщения об
 ошибках из `ANTLRErrorListener` преобразуются в диагностики VS Code и
 отображаются в **Problems**.
+
+## Тестирование
+
+Тесты расширения используют [`@vscode/test-electron`](https://github.com/microsoft/vscode-test)
+(Mocha): [`src/test/runTest.ts`](src/test/runTest.ts) скачивает VS Code и
+запускает Mocha-раннер [`src/test/suite/index.ts`](src/test/suite/index.ts),
+который выполняет тесты [`src/test/suite/extension.test.ts`](src/test/suite/extension.test.ts)
+в отдельном окне Extension Development Host.
+
+```bash
+npm test          # pretest собирает проект, затем запускает out/test/runTest.js
+# эквивалентно:
+# node ./out/test/runTest.js
+```
+
+Фикстуры (`.sch`/`.cir`/`.sym`) находятся в каталоге [`test/`](test/). При
+первом запуске VS Code для тестов скачивается в `.vscode-test/` (требуется
+доступ в сеть).
+
+> Требуется Node.js 18+; версии `mocha`/`@vscode/test-electron` зафиксированы
+> совместимыми с Node 18.
 
 ## Отладка
 

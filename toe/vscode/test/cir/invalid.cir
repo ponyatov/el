@@ -1,0 +1,3 @@
+* invalid SPICE netlist
+12345 this line starts with a digit and is not a valid card
+.end

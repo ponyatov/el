@@ -72,7 +72,9 @@
     "vscode:prepublish": "npm run compile",
     "antlr": "antlr4ts -visitor -o . src/sch/sch.g4 && antlr4ts -visitor -o . src/cir/cir.g4",
     "compile": "npm run antlr && tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "test": "node ./out/test/runTest.js"
   },
   "dependencies": {
     "antlr4ts": "^0.5.0-alpha.4"
@@ -81,11 +83,10 @@
     "@types/mocha": "^10.0.10",
     "@types/node": "^18.0.0",
     "@types/vscode": "^1.75.0",
-    "@vscode/test-cli": "^0.0.16",
-    "@vscode/test-electron": "^4.0.0",
+    "@vscode/test-electron": "^2.5.2",
     "antlr4ts-cli": "^0.5.0-alpha.4",
-    "glob": "^15.0.21",
-    "mocha": "^12.0.3",
+    "glob": "^10.5.0",
+    "mocha": "^10.8.2",
     "typescript": "^5.3.0"
   }
 }

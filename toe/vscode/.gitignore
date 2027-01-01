@@ -1,5 +1,6 @@
 node_modules/
 out/
+.vscode-test/
 *.vsix
 
 # ANTLR4 generated TypeScript parser

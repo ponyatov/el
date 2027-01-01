@@ -7,7 +7,9 @@
     "files.watcherExclude": {
     },
     "files.associations": {
-        "*.sch": "toe"
+        "*.sch": "sch",
+        "*.sym": "sym",
+        "*.cir": "cir"
     },
 
     // editor
